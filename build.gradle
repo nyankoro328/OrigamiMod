@@ -110,10 +110,20 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
-dependencies {
-    // Oriedita folding core
-    implementation files('libs/origami-1.1.4-SNAPSHOT.jar')
+// JarJar requires a stable module name for local libraries. Keep the upstream jar intact.
+def origamiCore = layout.projectDirectory.file('libs/origami-1.1.4-SNAPSHOT.jar')
+def prepareOrigamiCore = tasks.register('prepareOrigamiCore', Jar) {
+    archiveFileName = origamiCore.asFile.name
+    destinationDirectory = layout.buildDirectory.dir('origamiCore')
+    from(zipTree(origamiCore)) {
+        exclude 'META-INF/MANIFEST.MF'
+    }
+    manifest.attributes('Automatic-Module-Name': 'org.oriedita.origami')
+}
 
+dependencies {
+    implementation files(origamiCore)
+    jarJar files(prepareOrigamiCore)
 
 
 // .cp file parser used by Oriedita

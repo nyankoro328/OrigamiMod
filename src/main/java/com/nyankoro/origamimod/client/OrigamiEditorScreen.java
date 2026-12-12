@@ -51,6 +51,8 @@ public final class OrigamiEditorScreen
 
     private int controlsWidth;
 
+    private int libraryButtonY;
+
 
     public OrigamiEditorScreen() {
 
@@ -129,6 +131,15 @@ public final class OrigamiEditorScreen
 
         int buttonY =
                 height - 60;
+        libraryButtonY = buttonY - 25;
+        int newWidth = (controlsWidth - 4) / 2;
+        this.addRenderableWidget(
+                Button.builder(Component.literal("新規作成"),
+                                button -> this.minecraft.gui.setScreen(new OrigamiDrawingScreen(this)))
+                        .pos(controlsX, libraryButtonY)
+                        .size(newWidth, 20)
+                        .build()
+        );
 
         /*
          * 保存済みCPライブラリ。
@@ -147,11 +158,11 @@ public final class OrigamiEditorScreen
                                                 )
                         )
                         .pos(
-                                controlsX,
-                                buttonY - 25
+                                controlsX + newWidth + 4,
+                                libraryButtonY
                         )
                         .size(
-                                controlsWidth,
+                                controlsWidth - newWidth - 4,
                                 20
                         )
                         .build()
@@ -261,54 +272,9 @@ public final class OrigamiEditorScreen
                             file
                     );
 
-            loadCreasePattern(
-                    fileName,
-                    newCpData
-            );
-
-
-            /*
-             * 新しいプレビューを先に生成する。
-             *
-             * 成功してから古いものを消すことで、
-             * 壊れたCPをドロップしても
-             * 直前の正常なプレビューを失わない。
-             */
-            CreasePatternPreviewTexture newPreview =
-                    new CreasePatternPreviewTexture(
-                            newCpData
-                    );
-
-
-            closeCpPreview();
-
-
-            cpPreview =
-                    newPreview;
-
-            cpData =
-                    newCpData;
-
-            cpFileName =
-                    fileName;
-
-
-            status =
-                    "読み込み完了: "
-                            + fileName;
-
-
-            if (foldButton != null) {
-
-                foldButton.active =
-                        true;
+            if (loadCreasePattern(fileName, newCpData)) {
+                OrigamiMod.LOGGER.info("CP loaded from {}", file);
             }
-
-
-            OrigamiMod.LOGGER.info(
-                    "CP loaded from {}",
-                    file
-            );
 
         } catch (Exception e) {
 
@@ -522,106 +488,24 @@ public final class OrigamiEditorScreen
         // 右側：情報・操作
         // =========================================================
 
-        graphics.text(
-                font,
-                Component.literal(
-                        "Origami Editor"
-                ),
-                controlsX,
-                25,
-                0xFFFFFFFF
-        );
-
-
-        graphics.text(
-                font,
-                Component.literal(
-                        "CP:"
-                ),
-                controlsX,
-                55,
-                0xFFAAAAAA
-        );
-
-
-        graphics.text(
-                font,
-                Component.literal(
-                        cpFileName
-                ),
-                controlsX,
-                70,
-                0xFFFFFFFF
-        );
-
-
-        graphics.text(
-                font,
-                Component.literal(
-                        status
-                ),
-                controlsX,
-                100,
-                0xFFAAAAAA
-        );
-
+        // 先頭ボタンまでの高さに合わせて情報を7行に収める。
+        int top = Math.min(25, height / 14);
+        int step = Math.min(24, (libraryButtonY - top - font.lineHeight - 8) / 6);
+        graphics.text(font, "Origami Editor", controlsX, top, 0xFFFFFFFF);
+        graphics.text(font, "CP:", controlsX, top + step, 0xFFAAAAAA);
+        graphics.text(font, cpFileName, controlsX, top + 2 * step, 0xFFFFFFFF);
+        graphics.text(font, status, controlsX, top + 3 * step, 0xFFAAAAAA);
 
         if (cpPreview != null) {
+            graphics.text(font, "線数: " + cpPreview.lineCount(), controlsX, top + 4 * step, 0xFFFFFFFF);
 
-            graphics.text(
-                    font,
-                    Component.literal(
-                            "線数: "
-                                    + cpPreview.lineCount()
-                    ),
-                    controlsX,
-                    125,
-                    0xFFFFFFFF
-            );
-
-
-            graphics.text(
-                    font,
-                    Component.literal(
-                            "赤: 山折り"
-                    ),
-                    controlsX,
-                    155,
-                    0xFFFF7777
-            );
-
-
-            graphics.text(
-                    font,
-                    Component.literal(
-                            "青: 谷折り"
-                    ),
-                    controlsX,
-                    170,
-                    0xFF7799FF
-            );
-
-
-            graphics.text(
-                    font,
-                    Component.literal(
-                            "黒: 外周"
-                    ),
-                    controlsX,
-                    185,
-                    0xFFFFFFFF
-            );
-
-
-            graphics.text(
-                    font,
-                    Component.literal(
-                            "灰: FLAT"
-                    ),
-                    controlsX,
-                    200,
-                    0xFFBBBBBB
-            );
+            int secondColumn = controlsX + controlsWidth / 2;
+            int legendY = top + 5 * step;
+            int nextLine = legendY + Math.min(step, 15);
+            graphics.text(font, "赤: 山折り", controlsX, legendY, 0xFFFF7777);
+            graphics.text(font, "青: 谷折り", secondColumn, legendY, 0xFF7799FF);
+            graphics.text(font, "黒: 外周", controlsX, nextLine, 0xFFFFFFFF);
+            graphics.text(font, "灰: FLAT", secondColumn, nextLine, 0xFFBBBBBB);
         }
     }
 
@@ -649,6 +533,7 @@ public final class OrigamiEditorScreen
 
         try {
 
+            // 生成に失敗したときは直前の展開図とプレビューを残す。
             CreasePatternPreviewTexture newPreview =
                     new CreasePatternPreviewTexture(
                             newCpData

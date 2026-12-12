@@ -185,7 +185,9 @@ public final class OrigamiSettingsScreen
      */
     private int controlsLeft;
 
-    private int controlsWidth;
+    private int zoomLabelY;
+
+    private int angleLabelY;
 
     private Button useTypeButton;
 
@@ -258,83 +260,29 @@ public final class OrigamiSettingsScreen
     @Override
     protected void init() {
 
-        /*
-         * 画面サイズから配置を決める。
-         *
-         * 左:
-         * プレビュー
-         *
-         * 右:
-         * 操作パネル
-         */
-        int margin =
-                10;
+        // 下部の操作欄を確保し、残りをプレビューと設定パネルで共有する。
+        int margin = 10;
+        int gap = 10;
+        boolean compact = height < 230;
+        int bottomButtonY = height - (compact ? 26 : 30);
 
-        int gap =
-                10;
+        previewLeft = margin;
+        previewTop = compact ? 24 : 32;
+        previewHeight = bottomButtonY - (compact ? 6 : 10) - previewTop;
 
-        int top =
-                32;
+        int availableWidth = width - margin * 2 - gap;
+        int preferredWidth = Math.clamp(width / 3, 140, 220);
+        int controlsWidth = Math.min(preferredWidth, Math.max(110, availableWidth - 100));
+        previewWidth = Math.max(1, availableWidth - controlsWidth);
+        controlsLeft = previewLeft + previewWidth + gap;
 
-        int bottom =
-                this.height - 40;
-
-        controlsWidth =
-                Math.min(
-                        220,
-                        Math.max(
-                                140,
-                                this.width / 3
-                        )
-                );
-
-        previewLeft =
-                margin;
-
-        previewTop =
-                top;
-
-        previewWidth =
-                this.width
-                        - margin * 2
-                        - gap
-                        - controlsWidth;
-
-        /*
-         * 小さいウィンドウでも
-         * 最低限プレビューを残す。
-         */
-        if (previewWidth < 120) {
-
-            controlsWidth =
-                    Math.max(
-                            110,
-                            this.width / 3
-                    );
-
-            previewWidth =
-                    Math.max(
-                            100,
-                            this.width
-                                    - margin * 2
-                                    - gap
-                                    - controlsWidth
-                    );
-        }
-
-        previewHeight =
-                Math.max(
-                        100,
-                        bottom - top
-                );
-
-        controlsLeft =
-                previewLeft
-                        + previewWidth
-                        + gap;
-
-
-
+        // 用途、表裏、ズーム、角度、リセット、色の6行と、ズーム・角度の見出し2つ。
+        int rows = 6;
+        int labelHeight = font.lineHeight + 4;
+        int rowSpace = previewHeight - 2 * labelHeight;
+        int rowGap = Math.clamp((rowSpace - rows * 20) / (rows - 1), 2, 12);
+        int buttonHeight = Math.clamp((rowSpace - (rows - 1) * rowGap) / rows, 14, 20);
+        int rowStep = buttonHeight + rowGap;
 
         // =========================================================
         // 用途
@@ -363,7 +311,7 @@ public final class OrigamiSettingsScreen
                                 )
                                 .size(
                                         controlsWidth,
-                                        20
+                                        buttonHeight
                                 )
                                 .build()
                 );
@@ -373,8 +321,7 @@ public final class OrigamiSettingsScreen
         // 表裏切り替え
         // =========================================================
 
-        y +=
-                28;
+        y += rowStep;
 
         sideButton =
                 this.addRenderableWidget(
@@ -398,7 +345,7 @@ public final class OrigamiSettingsScreen
                                 )
                                 .size(
                                         controlsWidth,
-                                        20
+                                        buttonHeight
                                 )
                                 .build()
                 );
@@ -408,8 +355,8 @@ public final class OrigamiSettingsScreen
         // Zoom
         // =========================================================
 
-        y +=
-                48;
+        zoomLabelY = y + rowStep;
+        y = zoomLabelY + labelHeight;
 
         int halfWidth =
                 (controlsWidth - 4)
@@ -431,7 +378,7 @@ public final class OrigamiSettingsScreen
                         )
                         .size(
                                 halfWidth,
-                                20
+                                buttonHeight
                         )
                         .build()
         );
@@ -454,7 +401,7 @@ public final class OrigamiSettingsScreen
                         )
                         .size(
                                 halfWidth,
-                                20
+                                buttonHeight
                         )
                         .build()
         );
@@ -464,8 +411,8 @@ public final class OrigamiSettingsScreen
         // 2D Angle
         // =========================================================
 
-        y +=
-                48;
+        angleLabelY = y + rowStep;
+        y = angleLabelY + labelHeight;
 
         this.addRenderableWidget(
                 Button.builder(
@@ -483,7 +430,7 @@ public final class OrigamiSettingsScreen
                         )
                         .size(
                                 halfWidth,
-                                20
+                                buttonHeight
                         )
                         .build()
         );
@@ -506,7 +453,7 @@ public final class OrigamiSettingsScreen
                         )
                         .size(
                                 halfWidth,
-                                20
+                                buttonHeight
                         )
                         .build()
         );
@@ -516,7 +463,7 @@ public final class OrigamiSettingsScreen
         // 表示リセット
         // =========================================================
 
-        y += 35;
+        y += rowStep;
 
         this.addRenderableWidget(
                 Button.builder(
@@ -532,7 +479,7 @@ public final class OrigamiSettingsScreen
                         )
                         .size(
                                 controlsWidth,
-                                20
+                                buttonHeight
                         )
                         .build()
         );
@@ -541,7 +488,7 @@ public final class OrigamiSettingsScreen
 // 色設定
 // =========================================================
 
-        y += 35;
+        y += rowStep;
 
         /*
          * 3個のボタンを右側パネル内に横並びする。
@@ -574,7 +521,7 @@ public final class OrigamiSettingsScreen
                         )
                         .size(
                                 colorButtonWidth,
-                                20
+                                buttonHeight
                         )
                         .build()
         );
@@ -599,7 +546,7 @@ public final class OrigamiSettingsScreen
                         )
                         .size(
                                 colorButtonWidth,
-                                20
+                                buttonHeight
                         )
                         .build()
         );
@@ -625,7 +572,7 @@ public final class OrigamiSettingsScreen
                         )
                         .size(
                                 colorButtonWidth,
-                                20
+                                buttonHeight
                         )
                         .build()
         );
@@ -634,9 +581,6 @@ public final class OrigamiSettingsScreen
         // =========================================================
         // 戻る
         // =========================================================
-
-        int bottomButtonY =
-                this.height - 30;
 
         int bottomButtonWidth =
                 100;
@@ -1088,18 +1032,16 @@ public final class OrigamiSettingsScreen
                 partialTicks
         );
 
-        /*
-         * タイトル。
-         */
-        graphics.text(
-                font,
-                Component.literal(
-                        "折り紙設定"
-                ),
-                10,
-                10,
-                0xFFFFFF
-        );
+        String title = "折り紙設定";
+        graphics.text(font, title, previewLeft, 10, 0xFFFFFFFF);
+
+        // 長いファイル名は表示だけを省略し、元の名前は保持する。
+        int nameWidth = width - previewLeft * 2 - font.width(title) - 10;
+        String name = "CP: " + cpFileName;
+        if (font.width(name) > nameWidth) {
+            name = font.plainSubstrByWidth(name, nameWidth - font.width("…")) + "…";
+        }
+        graphics.text(font, name, width - previewLeft - font.width(name), 10, 0xFFAAAAAA);
 
 
         // =========================================================
@@ -1160,40 +1102,8 @@ public final class OrigamiSettingsScreen
         // Right control panel text
         // =========================================================
 
-        graphics.text(
-                font,
-                Component.literal(
-                        getZoomText()
-                ),
-                controlsLeft,
-                previewTop + 60,
-                0xFFFFFF
-        );
-
-        graphics.text(
-                font,
-                Component.literal(
-                        getAngleText()
-                ),
-                controlsLeft,
-                previewTop + 108,
-                0xFFFFFF
-        );
-
-        /*
-         * CP名は長い場合があるため
-         * 画面下部に簡易表示。
-         */
-        graphics.text(
-                font,
-                Component.literal(
-                        "CP: "
-                                + cpFileName
-                ),
-                controlsLeft,
-                previewTop + 200,
-                0xAAAAAA
-        );
+        graphics.text(font, getZoomText(), controlsLeft, zoomLabelY, 0xFFFFFFFF);
+        graphics.text(font, getAngleText(), controlsLeft, angleLabelY, 0xFFFFFFFF);
     }
 
 

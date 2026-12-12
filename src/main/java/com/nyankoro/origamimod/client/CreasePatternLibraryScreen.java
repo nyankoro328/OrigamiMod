@@ -327,12 +327,6 @@ public final class CreasePatternLibraryScreen
                 );
 
 
-        entries =
-                List.copyOf(
-                        payload.entries()
-                );
-
-
         applySearch(
                 searchText
         );
@@ -551,7 +545,7 @@ public final class CreasePatternLibraryScreen
                     "検索結果: "
                             + filteredEntries.size()
                             + " / "
-                            + filteredEntries.size()
+                            + entries.size()
                             + "件";
         }
     }
@@ -600,7 +594,7 @@ public final class CreasePatternLibraryScreen
                         status
                 ),
                 30,
-                45,
+                70,
                 0xFFBBBBBB
         );
 
@@ -623,7 +617,7 @@ public final class CreasePatternLibraryScreen
                                     : "検索条件に一致する展開図はありません"
                     ),
                     30,
-                    80,
+                    LIST_TOP,
                     0xFFAAAAAA
             );
 
