@@ -27,7 +27,10 @@ sourceSets.main.resources {
 }
 
 repositories {
-    // Add here additional repositories if required by some of the dependencies below.
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
 }
 
 base {
@@ -122,6 +125,12 @@ def prepareOrigamiCore = tasks.register('prepareOrigamiCore', Jar) {
 }
 
 dependencies {
+    // Trinkets Updated 4.1.1+26.2. Never bundle it in the distribution.
+    def trinkets = 'maven.modrinth:trinkets-updated:YH8OYfzQ'
+    compileOnly(trinkets) { transitive = false }
+    if (providers.gradleProperty('withTrinkets').isPresent()) {
+        localRuntime(trinkets) { transitive = false }
+    }
     implementation files(origamiCore)
     jarJar files(prepareOrigamiCore)
 

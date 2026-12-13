@@ -1,0 +1,15 @@
+{
+  "icon": "trinkets:container/slots/shoes",
+  "amount": 2,
+  "max_stack_size": 1,
+  "cosmetic_slots": false,
+  "validator_predicates": [
+    "origamimod:wearable"
+  ],
+  "quick_move_predicates": [
+    "origamimod:wearable"
+  ],
+  "tooltip_predicates": [
+    "origamimod:wearable"
+  ]
+}

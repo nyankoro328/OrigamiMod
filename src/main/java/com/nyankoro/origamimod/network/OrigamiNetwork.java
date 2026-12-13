@@ -24,13 +24,14 @@ public final class OrigamiNetwork {
          */
         PayloadRegistrar registrar =
                 event.registrar(
-                        "12"
+                        "16"
                 );
 
 
         /*
          * Client -> Server
          */
+        registrar.playToServer(UpdateEquipmentFit.TYPE, UpdateEquipmentFit.CODEC, UpdateEquipmentFit::handle);
         registrar.playToServer(
                 CreateOrigamiItemPayload.TYPE,
                 CreateOrigamiItemPayload.STREAM_CODEC,

@@ -33,6 +33,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 //import com.nyankoro.origamimod.origami.OrieditaSmokeTest;
 
 import com.nyankoro.origamimod.origami.OrigamiItemData;
+import com.nyankoro.origamimod.origami.EquipmentLayout;
 
 import net.minecraft.core.component.DataComponentType;
 
@@ -116,6 +117,11 @@ public class OrigamiMod {
                     MODID
             );
 
+
+    // 保存済み頭装備との互換性のため、登録名 head_fit は維持する。
+    public static final Supplier<DataComponentType<EquipmentLayout>> EQUIPMENT_FIT =
+            DATA_COMPONENTS.registerComponentType("head_fit",
+                    builder -> builder.persistent(EquipmentLayout.CODEC).networkSynchronized(EquipmentLayout.STREAM_CODEC));
 
     public static final Supplier<
             DataComponentType<OrigamiItemData>
@@ -202,7 +208,7 @@ public class OrigamiMod {
         //OrieditaSmokeTest.run();
     }
     private void commonSetup(FMLCommonSetupEvent event) {
-        // Some common setup code
+        event.enqueueWork(com.nyankoro.origamimod.origami.WornOrigami::setup);
         LOGGER.info("HELLO FROM COMMON SETUP");
 
         if (Config.LOG_DIRT_BLOCK.getAsBoolean()) {

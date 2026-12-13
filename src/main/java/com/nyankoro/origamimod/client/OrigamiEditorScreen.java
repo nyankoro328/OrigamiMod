@@ -129,6 +129,10 @@ public final class OrigamiEditorScreen
                         - controlsWidth;
 
 
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.fit.title"),
+                        b -> EquipmentFitScreen.open(this))
+                .pos(previewX, height - 35).size(previewSize, 20).build());
+
         int buttonY =
                 height - 60;
         libraryButtonY = buttonY - 25;

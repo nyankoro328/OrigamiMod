@@ -2,6 +2,9 @@ package com.nyankoro.origamimod.client;
 
 import com.nyankoro.origamimod.OrigamiMod;
 
+import net.minecraft.resources.Identifier;
+import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
+import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import net.neoforged.api.distmarker.Dist;
 
 import net.neoforged.bus.api.SubscribeEvent;
@@ -24,6 +27,24 @@ public final class OrigamiClientEntityRenderers {
     private OrigamiClientEntityRenderers() {
     }
 
+
+    @SubscribeEvent
+    public static void registerWearState(RegisterRenderStateModifiersEvent event) {
+        event.registerAvatarEntityModifier(new OrigamiWearLayer.Extract());
+    }
+
+    @SubscribeEvent
+    public static void addWearLayer(EntityRenderersEvent.AddLayers event) {
+        for (var skin : event.getSkins()) {
+            var renderer = event.getPlayerRenderer(skin);
+            if (renderer != null) renderer.addLayer(new OrigamiWearLayer(renderer));
+        }
+    }
+
+    @SubscribeEvent
+    public static void registerHeadModel(RegisterSpecialModelRendererEvent event) {
+        event.register(Identifier.fromNamespaceAndPath(OrigamiMod.MODID, "head"), OrigamiHeadRenderer.Unbaked.CODEC);
+    }
 
     @SubscribeEvent
     public static void registerRenderers(

@@ -1,6 +1,20 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "origamimod:item/origami_item"
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "head",
+        "model": {
+          "type": "minecraft:special",
+          "base": "origamimod:item/origami_head",
+          "model": { "type": "origamimod:head" }
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "origamimod:item/origami_item"
+    }
   }
 }

@@ -28,16 +28,6 @@ import java.io.IOException;
 public final class OrigamiSettingsScreen
         extends Screen {
 
-    /*
-     * 最初は簡単なプリセット方式。
-     *
-     * 将来的にはRGB入力や
-     * カラーピッカーへ置き換えられる。
-     */
-    private static final int[] COLOR_PRESETS = {
-            0xFFF5F5F5, 0xFF202020, 0xFFE05A5A, 0xFF4EA5D9, 0xFF63B66C,
-            0xFFFFC857, 0xFFFF9F43, 0xFF9B72CF, 0xFFFF8FB1, 0xFF62D0E8
-    };
 
     private final Screen parent;
 
@@ -85,30 +75,6 @@ public final class OrigamiSettingsScreen
     private OrigamiAppearance appearance =
             OrigamiAppearance.DEFAULT;
 
-    /*
-     * COLOR_PRESETS内の現在位置。
-     *
-     * DEFAULTと同じになるよう、
-     * 表 = 黄
-     * 裏 = 青
-     * 輪郭 = 黒
-     */
-    private int frontColorIndex =
-            5;
-
-    private int backColorIndex =
-            3;
-
-    private int edgeColorIndex =
-            1;
-
-    private int nextColorIndex(
-            int current
-    ) {
-
-        return (current + 1)
-                % COLOR_PRESETS.length;
-    }
 
     /*
      * Rasterizerが生成した
@@ -210,6 +176,7 @@ public final class OrigamiSettingsScreen
         previewWidth = Math.max(1, availableWidth - controlsWidth);
         controlsLeft = previewLeft + previewWidth + gap;
 
+
         // 用途、表裏、ズーム、角度、リセット、色の6行と、ズーム・角度の見出し2つ。
         int rows = 6;
         int labelHeight = font.lineHeight + 4;
@@ -231,8 +198,10 @@ public final class OrigamiSettingsScreen
                                         getUseTypeText(),
                                         button -> {
 
-                                            useType =
-                                                    useType.next();
+                                            do {
+                                                useType = useType.next();
+                                            } while (useType != OrigamiUseType.WALL && useType.vanillaSlot() == null
+                                                    && !com.nyankoro.origamimod.origami.WornOrigami.accessoriesEnabled());
 
                                             button.setMessage(
                                                     getUseTypeText()
@@ -408,97 +377,13 @@ public final class OrigamiSettingsScreen
                         .build()
         );
 
-        // =========================================================
-// 色設定
-// =========================================================
-
         y += rowStep;
-
-        /*
-         * 3個のボタンを右側パネル内に横並びする。
-         *
-         * [ 表色 ][ 裏色 ][ 輪郭 ]
-         */
-        int colorButtonGap =
-                3;
-
-        int colorButtonWidth =
-                (controlsWidth
-                        - colorButtonGap * 2)
-                        / 3;
-
-
-        /*
-         * 表色
-         */
-        this.addRenderableWidget(
-                Button.builder(
-                                Component.translatable("gui.origamimod.settings.front"),
-                                button ->
-                                        changeFrontColor()
-                        )
-                        .pos(
-                                controlsLeft,
-                                y
-                        )
-                        .size(
-                                colorButtonWidth,
-                                buttonHeight
-                        )
-                        .build()
-        );
-
-
-        /*
-         * 裏色
-         */
-        this.addRenderableWidget(
-                Button.builder(
-                                Component.translatable("gui.origamimod.settings.back"),
-                                button ->
-                                        changeBackColor()
-                        )
-                        .pos(
-                                controlsLeft
-                                        + colorButtonWidth
-                                        + colorButtonGap,
-                                y
-                        )
-                        .size(
-                                colorButtonWidth,
-                                buttonHeight
-                        )
-                        .build()
-        );
-
-
-        /*
-         * 輪郭色
-         */
-        this.addRenderableWidget(
-                Button.builder(
-                                Component.translatable("gui.origamimod.settings.edge"),
-                                button ->
-                                        changeEdgeColor()
-                        )
-                        .pos(
-                                controlsLeft
-                                        + (colorButtonWidth
-                                        + colorButtonGap)
-                                        * 2,
-                                y
-                        )
-                        .size(
-                                colorButtonWidth,
-                                buttonHeight
-                        )
-                        .build()
-        );
-
-
-        // =========================================================
-        // 戻る
-        // =========================================================
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.colors.title"), b -> {
+            if (pending == null) {
+                minecraft.gui.setScreen(new OrigamiColorScreen(this, appearance, front, back,
+                        previewZoom, previewAngle, showBack));
+            }
+        }).pos(controlsLeft, y).size(controlsWidth, buttonHeight).build());
 
         int bottomButtonWidth =
                 100;
@@ -591,36 +476,8 @@ public final class OrigamiSettingsScreen
         rebuildPreview();
     }
 
-    private void changeFrontColor() {
-
-        frontColorIndex =
-                nextColorIndex(
-                        frontColorIndex
-                );
-
-        updateAppearance();
-    }
-
-
-    private void changeBackColor() {
-
-        backColorIndex =
-                nextColorIndex(
-                        backColorIndex
-                );
-
-        updateAppearance();
-    }
-
-
-    private void changeEdgeColor() {
-
-        edgeColorIndex =
-                nextColorIndex(
-                        edgeColorIndex
-                );
-
-        updateAppearance();
+    void setAppearance(OrigamiAppearance colors) {
+        appearance = colors;
     }
 
     private void createOrigamiItem() {
@@ -807,10 +664,7 @@ public final class OrigamiSettingsScreen
 
     private void rebuildPreview() {
 
-        OrigamiFoldResult result =
-                showBack
-                        ? back
-                        : front;
+        OrigamiFoldResult result = showBack ? back : front;
 
         previewSpans =
                 OrigamiPreviewRasterizer
@@ -824,30 +678,7 @@ public final class OrigamiSettingsScreen
                         );
     }
 
-    private void updateAppearance() {
-
-        appearance =
-                new OrigamiAppearance(
-                        COLOR_PRESETS[
-                                frontColorIndex
-                                ],
-
-                        COLOR_PRESETS[
-                                backColorIndex
-                                ],
-
-                        COLOR_PRESETS[
-                                edgeColorIndex
-                                ]
-                );
-
-        rebuildPreview();
-    }
-
-
-
-
-    // =========================================================
+    // =======================================
     // 表示テキスト
     // =========================================================
 

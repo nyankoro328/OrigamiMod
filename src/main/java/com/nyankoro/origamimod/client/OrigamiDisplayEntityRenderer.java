@@ -400,7 +400,7 @@ public final class OrigamiDisplayEntityRenderer
      * Cameraから見えている側だけ
      * 4頂点のQuadとして描画する。
      */
-    private static void renderQuad(
+    static void renderQuad(
             VertexConsumer consumer,
             PoseStack.Pose pose,
             Vec3 frontRight,

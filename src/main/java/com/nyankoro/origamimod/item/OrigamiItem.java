@@ -85,10 +85,8 @@ public final class OrigamiItem
 
 
         tooltipAdder.accept(
-                Component.literal(
-                                "用途: "
-                                        + data.useType()
-                        )
+                Component.translatable("gui.origamimod.settings.use",
+                                Component.translatable("gui.origamimod.use." + data.useType().toLowerCase(Locale.ROOT)))
                         .withStyle(
                                 ChatFormatting.DARK_GRAY
                         )
@@ -184,6 +182,11 @@ public final class OrigamiItem
     public InteractionResult useOn(
             UseOnContext context
     ) {
+
+        var type = com.nyankoro.origamimod.origami.WornOrigami.typeOf(context.getItemInHand());
+        if (type != null && type != com.nyankoro.origamimod.origami.OrigamiUseType.WALL) {
+            return InteractionResult.PASS;
+        }
 
         BlockPos clickedPos =
                 context.getClickedPos();

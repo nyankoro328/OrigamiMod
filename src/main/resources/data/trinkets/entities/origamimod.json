@@ -1,0 +1,13 @@
+{
+  "entities": [
+    "minecraft:player"
+  ],
+  "slots": [
+    "head/origami",
+    "chest/origami",
+    "hand/origami",
+    "offhand/origami",
+    "legs/origami",
+    "feet/origami"
+  ]
+}

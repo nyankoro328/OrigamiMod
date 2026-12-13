@@ -19,6 +19,8 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import com.nyankoro.origamimod.server.OrigamiVisualAssetStore;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.equipment.Equippable;
 
 import java.util.UUID;
 
@@ -231,6 +233,11 @@ public record CreateOrigamiItemPayload(
          * visualAssetIdが
          * Server保存済みfront/back PNGへの参照になる。
          */
+        EquipmentSlot slot = payload.useType().vanillaSlot();
+        if (slot != null) {
+            stack.set(DataComponents.EQUIPPABLE, Equippable.builder(slot)
+                    .setDamageOnHurt(false).build());
+        }
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(payload.displayName()));
         stack.set(
                 OrigamiMod.ORIGAMI_DATA.get(),

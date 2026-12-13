@@ -34,6 +34,11 @@ public final class OrigamiClientCommands {
             RegisterClientCommandsEvent event
     ) {
 
+        event.getDispatcher().register(Commands.literal("origami_fit").executes(context -> {
+            Minecraft.getInstance().execute(() -> EquipmentFitScreen.open(null));
+            return 1;
+        }));
+
         /*
          * Origami Editor。
          */
