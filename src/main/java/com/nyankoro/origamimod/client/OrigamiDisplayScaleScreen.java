@@ -33,9 +33,7 @@ public final class OrigamiDisplayScaleScreen
     ) {
 
         super(
-                Component.literal(
-                        "Origami Size"
-                )
+                Component.translatable("gui.origamimod.scale.title")
         );
 
         this.entityId =
@@ -72,9 +70,7 @@ public final class OrigamiDisplayScaleScreen
          */
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "- 0.1"
-                                ),
+                                Component.translatable("gui.origamimod.scale.less"),
                                 button ->
                                         changeScale(
                                                 -0.1F
@@ -126,9 +122,7 @@ public final class OrigamiDisplayScaleScreen
          */
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "+ 0.1"
-                                ),
+                                Component.translatable("gui.origamimod.scale.more"),
                                 button ->
                                         changeScale(
                                                 0.1F
@@ -152,9 +146,7 @@ public final class OrigamiDisplayScaleScreen
          */
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "1.0にリセット"
-                                ),
+                                Component.translatable("gui.origamimod.scale.reset"),
                                 button ->
                                         setScale(
                                                 1.0F
@@ -177,9 +169,7 @@ public final class OrigamiDisplayScaleScreen
          */
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "完了"
-                                ),
+                                Component.translatable("gui.origamimod.scale.done"),
                                 button ->
                                         this.minecraft.gui
                                                 .setScreen(
@@ -255,13 +245,7 @@ public final class OrigamiDisplayScaleScreen
 
     private Component getScaleText() {
 
-        return Component.literal(
-                String.format(
-                        Locale.ROOT,
-                        "%.1f 倍",
-                        scale
-                )
-        );
+        return Component.translatable("gui.origamimod.scale.value", String.format(Locale.ROOT, "%.1f", scale));
     }
 
 

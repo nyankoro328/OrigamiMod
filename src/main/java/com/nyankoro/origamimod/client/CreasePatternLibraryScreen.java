@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.resources.language.I18n;
 
 import net.neoforged.neoforge.client.network
         .ClientPacketDistributor;
@@ -25,25 +26,11 @@ import net.minecraft.client.gui.components.EditBox;
 import java.util.Locale;
 
 
-/*
- * 保存済みCP一覧画面。
- *
- * 現段階では一覧表示のみ。
- * CP本体のダウンロードは次段階で実装する。
- */
-public final class CreasePatternLibraryScreen
-        extends Screen {
-    /*
-     * 一覧レイアウト。
-     */
-    private static final int LIST_TOP =
-            100;
+public final class CreasePatternLibraryScreen extends Screen {
+    private static final int LIST_TOP = 68;
+    private static final int ROW_HEIGHT = 26;
+    private static final int BOTTOM_RESERVED = 46;
 
-    private static final int ROW_HEIGHT =
-            30;
-
-    private static final int BOTTOM_RESERVED =
-            82;
     private final Screen parent;
 
 
@@ -70,7 +57,7 @@ public final class CreasePatternLibraryScreen
             true;
 
     private String status =
-            "保存済み展開図を取得中...";
+            I18n.get("gui.origamimod.library.loading");
 
     private int page =
             0;
@@ -106,9 +93,7 @@ public final class CreasePatternLibraryScreen
     ) {
 
         super(
-                Component.literal(
-                        "Crease Pattern Library"
-                )
+                Component.translatable("gui.origamimod.library.title")
         );
 
         this.parent =
@@ -118,168 +103,34 @@ public final class CreasePatternLibraryScreen
 
     @Override
     protected void init() {
+        searchBox = addRenderableWidget(new EditBox(font, 30, 26, width - 60, 20,
+                Component.translatable("gui.origamimod.library.search")));
+        searchBox.setMaxLength(128);
+        searchBox.setHint(Component.translatable("gui.origamimod.library.hint"));
+        searchBox.setValue(searchText);
+        searchBox.setResponder(this::applySearch);
 
-        int centerX =
-                this.width / 2;
+        int bottomY = height - 28;
+        int buttonWidth = Math.min(80, (width - 35) / 4);
+        int step = buttonWidth + 5;
+        int left = (width - (4 * buttonWidth + 15)) / 2;
+        previousButton = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.library.previous"), button -> {
+            page--;
+            updatePageButtons();
+        }).pos(left, bottomY).size(buttonWidth, 20).build());
+        nextButton = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.library.next"), button -> {
+            page++;
+            updatePageButtons();
+        }).pos(left + step, bottomY).size(buttonWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.library.reload"), button -> requestList())
+                .pos(left + 2 * step, bottomY).size(buttonWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.back"), button -> returnToParent())
+                .pos(left + 3 * step, bottomY).size(buttonWidth, 20).build());
 
-        int bottomY =
-                this.height - 32;
-
-
-        int smallWidth =
-                80;
-
-        /*
-         * 保存済みCP検索欄。
-         *
-         * Serverへ再問い合わせせず、
-         * Clientが既に持っている一覧を絞り込む。
-         */
-        searchBox =
-                new EditBox(
-                        this.font,
-                        30,
-                        44,
-                        this.width - 60,
-                        20,
-                        Component.literal(
-                                "展開図を検索"
-                        )
-                );
-
-
-        searchBox.setMaxLength(
-                128
-        );
-
-
-        searchBox.setHint(
-                Component.literal(
-                        "ファイル名で検索..."
-                )
-        );
-
-
-        /*
-         * 画面サイズ変更などでinit()が再実行されても
-         * 入力中の検索文字を維持する。
-         */
-        searchBox.setValue(
-                searchText
-        );
-
-
-        searchBox.setResponder(
-                this::applySearch
-        );
-
-
-        this.addRenderableWidget(
-                searchBox
-        );
-
-
-        previousButton =
-                this.addRenderableWidget(
-                        Button.builder(
-                                        Component.literal(
-                                                "前へ"
-                                        ),
-                                        button -> {
-                                            page--;
-
-                                            updatePageButtons();
-                                        }
-                                )
-                                .pos(
-                                        centerX - 170,
-                                        bottomY
-                                )
-                                .size(
-                                        smallWidth,
-                                        20
-                                )
-                                .build()
-                );
-
-
-        nextButton =
-                this.addRenderableWidget(
-                        Button.builder(
-                                        Component.literal(
-                                                "次へ"
-                                        ),
-                                        button -> {
-                                            page++;
-
-                                            updatePageButtons();
-                                        }
-                                )
-                                .pos(
-                                        centerX - 85,
-                                        bottomY
-                                )
-                                .size(
-                                        smallWidth,
-                                        20
-                                )
-                                .build()
-                );
-
-
-        this.addRenderableWidget(
-                Button.builder(
-                                Component.literal(
-                                        "再読込"
-                                ),
-                                button ->
-                                        requestList()
-                        )
-                        .pos(
-                                centerX,
-                                bottomY
-                        )
-                        .size(
-                                smallWidth,
-                                20
-                        )
-                        .build()
-        );
-
-
-        this.addRenderableWidget(
-                Button.builder(
-                                Component.literal(
-                                        "戻る"
-                                ),
-                                button ->
-                                        returnToParent()
-                        )
-                        .pos(
-                                centerX + 85,
-                                bottomY
-                        )
-                        .size(
-                                smallWidth,
-                                20
-                        )
-                        .build()
-        );
-
-
+        page = Math.min(page, getMaxPage());
         updatePageButtons();
-
-
-        /*
-         * 最初に画面を開いたときだけ
-         * Serverへ一覧を要求する。
-         */
-        if (loading) {
-
-            requestList();
-        }
+        if (loading) requestList();
     }
-
 
     private void requestList() {
 
@@ -287,7 +138,7 @@ public final class CreasePatternLibraryScreen
                 true;
 
         status =
-                "保存済み展開図を取得中...";
+                I18n.get("gui.origamimod.library.loading");
 
 
         ClientPacketDistributor.sendToServer(
@@ -305,6 +156,7 @@ public final class CreasePatternLibraryScreen
 
 
         if (!payload.success()) {
+            status = I18n.get("gui.origamimod.library.failed");
 
             entries =
                     List.of();
@@ -327,23 +179,7 @@ public final class CreasePatternLibraryScreen
                 );
 
 
-        applySearch(
-                searchText
-        );
-
-
-        int maxPage =
-                getMaxPage();
-
-
-        if (page > maxPage) {
-
-            page =
-                    maxPage;
-        }
-
-
-        updatePageButtons();
+        applySearch(searchText);
     }
 
     public void acceptDownloadedPattern(
@@ -369,7 +205,7 @@ public final class CreasePatternLibraryScreen
                 instanceof OrigamiEditorScreen editor)) {
 
             status =
-                    "Origami Editorへ戻れません";
+                    I18n.get("gui.origamimod.library.editor_error");
 
             return;
         }
@@ -381,7 +217,7 @@ public final class CreasePatternLibraryScreen
         )) {
 
             status =
-                    "展開図の読み込みに失敗しました";
+                    I18n.get("gui.origamimod.library.load_error");
 
             return;
         }
@@ -450,9 +286,7 @@ public final class CreasePatternLibraryScreen
                 entry.creasePatternId();
 
 
-        status =
-                "読み込み中: "
-                        + entry.fileName();
+        status = I18n.get("gui.origamimod.library.opening", entry.fileName());
 
 
         ClientPacketDistributor.sendToServer(
@@ -524,7 +358,7 @@ public final class CreasePatternLibraryScreen
         if (loading) {
 
             status =
-                    "保存済み展開図を取得中...";
+                    I18n.get("gui.origamimod.library.loading");
 
             return;
         }
@@ -534,19 +368,11 @@ public final class CreasePatternLibraryScreen
                 .strip()
                 .isEmpty()) {
 
-            status =
-                    "保存済み展開図: "
-                            + filteredEntries.size()
-                            + "件";
+            status = I18n.get("gui.origamimod.library.count", filteredEntries.size());
 
         } else {
 
-            status =
-                    "検索結果: "
-                            + filteredEntries.size()
-                            + " / "
-                            + entries.size()
-                            + "件";
+            status = I18n.get("gui.origamimod.library.matches", filteredEntries.size(), entries.size());
         }
     }
 
@@ -577,24 +403,12 @@ public final class CreasePatternLibraryScreen
                 this.width / 2;
 
 
-        graphics.text(
-                font,
-                Component.literal(
-                        "保存済み展開図"
-                ),
-                centerX - 50,
-                20,
-                0xFFFFFFFF
-        );
+        graphics.centeredText(font, getTitle(), centerX, 10, 0xFFFFFFFF);
 
 
         graphics.text(
                 font,
-                Component.literal(
-                        status
-                ),
-                30,
-                70,
+                font.plainSubstrByWidth(status, width - 60), 30, 52,
                 0xFFBBBBBB
         );
 
@@ -613,8 +427,8 @@ public final class CreasePatternLibraryScreen
                             searchText
                                     .strip()
                                     .isEmpty()
-                                    ? "保存済みの展開図はありません"
-                                    : "検索条件に一致する展開図はありません"
+                                    ? I18n.get("gui.origamimod.library.empty")
+                                    : I18n.get("gui.origamimod.library.no_results")
                     ),
                     30,
                     LIST_TOP,
@@ -657,18 +471,16 @@ public final class CreasePatternLibraryScreen
 
             graphics.fill(
                     25,
-                    y - 4,
+                    y - 2,
                     this.width - 25,
-                    y + 17,
+                    y + 21,
                     0x66000000
             );
 
 
             graphics.text(
                     font,
-                    Component.literal(
-                            entry.fileName()
-                    ),
+                    font.plainSubstrByWidth(entry.fileName(), width - 70),
                     35,
                     y,
                     0xFFFFFFFF
@@ -697,23 +509,8 @@ public final class CreasePatternLibraryScreen
         }
 
 
-        graphics.text(
-                font,
-                Component.literal(
-                        "ページ "
-                                + (
-                                page + 1
-                        )
-                                + " / "
-                                + (
-                                getMaxPage()
-                                        + 1
-                        )
-                ),
-                centerX - 30,
-                this.height - 52,
-                0xFFAAAAAA
-        );
+        graphics.centeredText(font, Component.translatable("gui.origamimod.library.page", page + 1, getMaxPage() + 1),
+                centerX, height - 43, 0xFFAAAAAA);
     }
 
     @Override
@@ -764,10 +561,10 @@ public final class CreasePatternLibraryScreen
              i++) {
 
             int top =
-                    y - 4;
+                    y - 2;
 
             int bottom =
-                    y + 17;
+                    y + 21;
 
 
             if (event.x() >= 25

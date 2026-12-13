@@ -33,11 +33,11 @@ record FoldabilityMarker(double x, double y, String reason, int color, List<Bar>
         var p = issue.getPoint();
         double x = p.getX(), y = p.getY();
         return switch (issue.getViolatedRule()) {
-            case NUMBER_OF_FOLDS -> new FoldabilityMarker(x, y, "頂点の折り線の本数", color, TRIANGLE);
-            case MAEKAWA -> new FoldabilityMarker(x, y, "前川定理：山と谷の本数の差が2ではありません", color, SQUARE);
-            case ANGLES -> new FoldabilityMarker(x, y, "川崎定理：交互の角度の和が180°になりません", color,
+            case NUMBER_OF_FOLDS -> new FoldabilityMarker(x, y, "gui.origamimod.marker.count", color, TRIANGLE);
+            case MAEKAWA -> new FoldabilityMarker(x, y, "gui.origamimod.marker.maekawa", color, SQUARE);
+            case ANGLES -> new FoldabilityMarker(x, y, "gui.origamimod.marker.kawasaki", color,
                     issue.getColor() == FlatFoldabilityViolation.Color.CORRECT ? RING : DISC);
-            case LITTLE_BIG_LITTLE -> new FoldabilityMarker(x, y, "隣り合う角度と山谷の組み合わせ", color,
+            case LITTLE_BIG_LITTLE -> new FoldabilityMarker(x, y, "gui.origamimod.marker.adjacent", color,
                     issue instanceof LittleBigLittleViolation lbl ? sectors(lbl) : RING);
             case NONE -> throw new IllegalArgumentException("Expected a violated rule");
         };

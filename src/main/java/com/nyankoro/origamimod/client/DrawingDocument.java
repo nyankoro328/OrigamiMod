@@ -81,6 +81,10 @@ final class DrawingDocument {
         return lines.isEmpty();
     }
 
+    byte[] toCp() {
+        return DrawingCp.encode(pattern);
+    }
+
     OrigamiVertex start() {
         return start;
     }

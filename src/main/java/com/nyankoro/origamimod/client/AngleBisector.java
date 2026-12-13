@@ -48,12 +48,12 @@ final class AngleBisector {
     }
 
     String hint() {
-        if (axis != null) return "終点の線を選択";
-        if (!sides.isEmpty()) return "2本目を選択";
+        if (axis != null) return "gui.origamimod.bisect.end";
+        if (!sides.isEmpty()) return "gui.origamimod.bisect.second";
         return switch (points.size()) {
-            case 1 -> "頂点 B を選択";
-            case 2 -> "点 C を選択";
-            default -> "点 A または線";
+            case 1 -> "gui.origamimod.bisect.vertex";
+            case 2 -> "gui.origamimod.bisect.c";
+            default -> "gui.origamimod.bisect.start";
         };
     }
 

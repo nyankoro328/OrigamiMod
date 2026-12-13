@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.resources.language.I18n;
 
 import java.io.ByteArrayInputStream;
 
@@ -23,10 +24,10 @@ public final class OrigamiEditorScreen
     private byte[] cpData;
 
     private String cpFileName =
-            "未選択";
+            I18n.get("gui.origamimod.editor.none");
 
     private String status =
-            ".cp ファイルをこの画面へドラッグ＆ドロップしてください";
+            I18n.get("gui.origamimod.editor.hint");
 
 
     /*
@@ -57,9 +58,7 @@ public final class OrigamiEditorScreen
     public OrigamiEditorScreen() {
 
         super(
-                Component.literal(
-                        "Origami Editor"
-                )
+                Component.translatable("gui.origamimod.editor.title")
         );
     }
 
@@ -134,7 +133,7 @@ public final class OrigamiEditorScreen
         libraryButtonY = buttonY - 25;
         int newWidth = (controlsWidth - 4) / 2;
         this.addRenderableWidget(
-                Button.builder(Component.literal("新規作成"),
+                Button.builder(Component.translatable("gui.origamimod.editor.new"),
                                 button -> this.minecraft.gui.setScreen(new OrigamiDrawingScreen(this)))
                         .pos(controlsX, libraryButtonY)
                         .size(newWidth, 20)
@@ -146,9 +145,7 @@ public final class OrigamiEditorScreen
          */
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "保存済みCP"
-                                ),
+                                Component.translatable("gui.origamimod.editor.saved"),
                                 button ->
                                         this.minecraft.gui
                                                 .setScreen(
@@ -172,9 +169,7 @@ public final class OrigamiEditorScreen
         foldButton =
                 this.addRenderableWidget(
                         Button.builder(
-                                        Component.literal(
-                                                "折りたたむ"
-                                        ),
+                                        Component.translatable("gui.origamimod.editor.fold"),
                                         button ->
                                                 foldCp()
                                 )
@@ -199,9 +194,7 @@ public final class OrigamiEditorScreen
 
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "閉じる"
-                                ),
+                                Component.translatable("gui.origamimod.editor.close"),
                                 button -> {
 
                                     closeCpPreview();
@@ -237,7 +230,7 @@ public final class OrigamiEditorScreen
         if (files.size() != 1) {
 
             status =
-                    "1つの .cp ファイルだけをドロップしてください";
+                    I18n.get("gui.origamimod.editor.only_one");
 
             return;
         }
@@ -259,7 +252,7 @@ public final class OrigamiEditorScreen
                 )) {
 
             status =
-                    ".cp ファイルではありません";
+                    I18n.get("gui.origamimod.editor.type");
 
             return;
         }
@@ -279,7 +272,7 @@ public final class OrigamiEditorScreen
         } catch (Exception e) {
 
             status =
-                    "CPファイルの読み込みに失敗しました";
+                    I18n.get("gui.origamimod.editor.error");
 
             OrigamiMod.LOGGER.error(
                     "Failed to load CP file",
@@ -297,7 +290,7 @@ public final class OrigamiEditorScreen
 
 
         status =
-                "折りたたみ計算中...";
+                I18n.get("gui.origamimod.fold.progress");
 
 
         try {
@@ -356,7 +349,7 @@ public final class OrigamiEditorScreen
         } catch (Exception e) {
 
             status =
-                    "折りたたみに失敗しました";
+                    I18n.get("gui.origamimod.fold.failed");
 
 
             OrigamiMod.LOGGER.error(
@@ -455,7 +448,7 @@ public final class OrigamiEditorScreen
         } else {
 
             String message =
-                    ".cp をここへドラッグ＆ドロップ";
+                    I18n.get("gui.origamimod.editor.drop");
 
 
             int textWidth =
@@ -491,21 +484,21 @@ public final class OrigamiEditorScreen
         // 先頭ボタンまでの高さに合わせて情報を7行に収める。
         int top = Math.min(25, height / 14);
         int step = Math.min(24, (libraryButtonY - top - font.lineHeight - 8) / 6);
-        graphics.text(font, "Origami Editor", controlsX, top, 0xFFFFFFFF);
+        graphics.text(font, getTitle(), controlsX, top, 0xFFFFFFFF);
         graphics.text(font, "CP:", controlsX, top + step, 0xFFAAAAAA);
         graphics.text(font, cpFileName, controlsX, top + 2 * step, 0xFFFFFFFF);
         graphics.text(font, status, controlsX, top + 3 * step, 0xFFAAAAAA);
 
         if (cpPreview != null) {
-            graphics.text(font, "線数: " + cpPreview.lineCount(), controlsX, top + 4 * step, 0xFFFFFFFF);
+            graphics.text(font, I18n.get("gui.origamimod.editor.lines", cpPreview.lineCount()), controlsX, top + 4 * step, 0xFFFFFFFF);
 
             int secondColumn = controlsX + controlsWidth / 2;
             int legendY = top + 5 * step;
             int nextLine = legendY + Math.min(step, 15);
-            graphics.text(font, "赤: 山折り", controlsX, legendY, 0xFFFF7777);
-            graphics.text(font, "青: 谷折り", secondColumn, legendY, 0xFF7799FF);
-            graphics.text(font, "黒: 外周", controlsX, nextLine, 0xFFFFFFFF);
-            graphics.text(font, "灰: FLAT", secondColumn, nextLine, 0xFFBBBBBB);
+            graphics.text(font, I18n.get("gui.origamimod.editor.red"), controlsX, legendY, 0xFFFF7777);
+            graphics.text(font, I18n.get("gui.origamimod.editor.blue"), secondColumn, legendY, 0xFF7799FF);
+            graphics.text(font, I18n.get("gui.origamimod.editor.black"), controlsX, nextLine, 0xFFFFFFFF);
+            graphics.text(font, I18n.get("gui.origamimod.editor.gray"), secondColumn, nextLine, 0xFFBBBBBB);
         }
     }
 
@@ -525,7 +518,7 @@ public final class OrigamiEditorScreen
                 || newCpData.length == 0) {
 
             status =
-                    "CPデータが不正です";
+                    I18n.get("gui.origamimod.editor.invalid");
 
             return false;
         }
@@ -554,8 +547,7 @@ public final class OrigamiEditorScreen
 
 
             status =
-                    "読み込み完了: "
-                            + fileName;
+                    I18n.get("gui.origamimod.editor.loaded", fileName);
 
 
             if (foldButton != null) {
@@ -571,7 +563,7 @@ public final class OrigamiEditorScreen
         } catch (Exception e) {
 
             status =
-                    "CPファイルの読み込みに失敗しました";
+                    I18n.get("gui.origamimod.editor.error");
 
 
             OrigamiMod.LOGGER.error(

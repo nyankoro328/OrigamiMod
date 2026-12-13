@@ -291,10 +291,7 @@ public record CreateOrigamiItemPayload(
 
 
         player.sendSystemMessage(
-                Component.literal(
-                        "折り紙をアイテム化しました: "
-                                + payload.cpFileName()
-                )
+                Component.translatable("gui.origamimod.created", payload.cpFileName())
         );
     }
 

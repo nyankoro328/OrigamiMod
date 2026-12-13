@@ -5,8 +5,11 @@ import com.nyankoro.origamimod.origami.OrigamiUseType;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.resources.language.I18n;
 
 import java.util.List;
 import java.util.Locale;
@@ -30,68 +33,15 @@ public final class OrigamiSettingsScreen
      * 将来的にはRGB入力や
      * カラーピッカーへ置き換えられる。
      */
-    private record ColorPreset(
-            String name,
-            int color
-    ) {
-    }
-
-    private static final ColorPreset[] COLOR_PRESETS = {
-
-            new ColorPreset(
-                    "白",
-                    0xFFF5F5F5
-            ),
-
-            new ColorPreset(
-                    "黒",
-                    0xFF202020
-            ),
-
-            new ColorPreset(
-                    "赤",
-                    0xFFE05A5A
-            ),
-
-            new ColorPreset(
-                    "青",
-                    0xFF4EA5D9
-            ),
-
-            new ColorPreset(
-                    "緑",
-                    0xFF63B66C
-            ),
-
-            new ColorPreset(
-                    "黄",
-                    0xFFFFC857
-            ),
-
-            new ColorPreset(
-                    "橙",
-                    0xFFFF9F43
-            ),
-
-            new ColorPreset(
-                    "紫",
-                    0xFF9B72CF
-            ),
-
-            new ColorPreset(
-                    "桃",
-                    0xFFFF8FB1
-            ),
-
-            new ColorPreset(
-                    "水色",
-                    0xFF62D0E8
-            )
+    private static final int[] COLOR_PRESETS = {
+            0xFFF5F5F5, 0xFF202020, 0xFFE05A5A, 0xFF4EA5D9, 0xFF63B66C,
+            0xFFFFC857, 0xFFFF9F43, 0xFF9B72CF, 0xFFFF8FB1, 0xFF62D0E8
     };
 
     private final Screen parent;
 
     private final String cpFileName;
+    private EditBox nameInput;
 
     private final OrigamiFoldResult front;
 
@@ -155,12 +105,6 @@ public final class OrigamiSettingsScreen
                 % COLOR_PRESETS.length;
     }
 
-    private Button frontColorButton;
-
-    private Button backColorButton;
-
-    private Button edgeColorButton;
-
     /*
      * Rasterizerが生成した
      * 横方向の描画Span。
@@ -203,9 +147,7 @@ public final class OrigamiSettingsScreen
     ) {
 
         super(
-                Component.literal(
-                        "Origami Settings"
-                )
+                Component.translatable("gui.origamimod.settings.title")
         );
 
         this.parent =
@@ -224,38 +166,14 @@ public final class OrigamiSettingsScreen
                 cpData.clone();
     }
 
-    private Component getFrontColorText() {
-
-        return Component.literal(
-                "表色: "
-                        + COLOR_PRESETS[
-                        frontColorIndex
-                        ].name()
-        );
+    @Override
+    public void onClose() {
+        if (parent instanceof OrigamiDrawingScreen) {
+            minecraft.gui.setScreen(parent);
+        } else {
+            super.onClose();
+        }
     }
-
-
-    private Component getBackColorText() {
-
-        return Component.literal(
-                "裏色: "
-                        + COLOR_PRESETS[
-                        backColorIndex
-                        ].name()
-        );
-    }
-
-
-    private Component getEdgeColorText() {
-
-        return Component.literal(
-                "輪郭色: "
-                        + COLOR_PRESETS[
-                        edgeColorIndex
-                        ].name()
-        );
-    }
-
 
     @Override
     protected void init() {
@@ -268,6 +186,17 @@ public final class OrigamiSettingsScreen
 
         previewLeft = margin;
         previewTop = compact ? 24 : 32;
+        if (parent instanceof OrigamiDrawingScreen drawing) {
+            int nameWidth = Math.min(220, width - 2 * margin - font.width(getTitle()) - 50);
+            int nameX = width - margin - nameWidth;
+            Component label = Component.translatable("gui.origamimod.settings.name");
+            nameInput = addRenderableWidget(new EditBox(font, nameX, compact ? 3 : 5, nameWidth, 18, label));
+            nameInput.setMaxLength(CreateOrigamiItemPayload.MAX_FILE_NAME_LENGTH - 3);
+            nameInput.setHint(label);
+            nameInput.setTooltip(Tooltip.create(Component.translatable("gui.origamimod.settings.name_hint")));
+            nameInput.setValue(drawing.trialName(cpFileName));
+            nameInput.setResponder(drawing::setTrialName);
+        }
         previewHeight = bottomButtonY - (compact ? 6 : 10) - previewTop;
 
         int availableWidth = width - margin * 2 - gap;
@@ -364,9 +293,7 @@ public final class OrigamiSettingsScreen
 
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "Zoom -"
-                                ),
+                                Component.translatable("gui.origamimod.settings.out"),
                                 button ->
                                         changeZoom(
                                                 -0.1
@@ -385,9 +312,7 @@ public final class OrigamiSettingsScreen
 
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "Zoom +"
-                                ),
+                                Component.translatable("gui.origamimod.settings.in"),
                                 button ->
                                         changeZoom(
                                                 0.1
@@ -416,9 +341,7 @@ public final class OrigamiSettingsScreen
 
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "Angle -15°"
-                                ),
+                                Component.translatable("gui.origamimod.settings.left"),
                                 button ->
                                         changeAngle(
                                                 -15
@@ -437,9 +360,7 @@ public final class OrigamiSettingsScreen
 
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "Angle +15°"
-                                ),
+                                Component.translatable("gui.origamimod.settings.right"),
                                 button ->
                                         changeAngle(
                                                 15
@@ -467,9 +388,7 @@ public final class OrigamiSettingsScreen
 
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "表示をリセット"
-                                ),
+                                Component.translatable("gui.origamimod.settings.reset"),
                                 button ->
                                         resetPreview()
                         )
@@ -509,9 +428,7 @@ public final class OrigamiSettingsScreen
          */
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "表色"
-                                ),
+                                Component.translatable("gui.origamimod.settings.front"),
                                 button ->
                                         changeFrontColor()
                         )
@@ -532,9 +449,7 @@ public final class OrigamiSettingsScreen
          */
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "裏色"
-                                ),
+                                Component.translatable("gui.origamimod.settings.back"),
                                 button ->
                                         changeBackColor()
                         )
@@ -557,9 +472,7 @@ public final class OrigamiSettingsScreen
          */
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "輪郭"
-                                ),
+                                Component.translatable("gui.origamimod.settings.edge"),
                                 button ->
                                         changeEdgeColor()
                         )
@@ -587,9 +500,7 @@ public final class OrigamiSettingsScreen
 
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal(
-                                        "戻る"
-                                ),
+                                Component.translatable("gui.origamimod.back"),
                                 button ->
                                         this.minecraft.gui
                                                 .setScreen(
@@ -617,9 +528,7 @@ public final class OrigamiSettingsScreen
         Button createItemButton =
                 this.addRenderableWidget(
                         Button.builder(
-                                        Component.literal(
-                                                "アイテム化"
-                                        ),
+                                        Component.translatable("gui.origamimod.settings.create"),
                                         button ->
                                                 createOrigamiItem()
                                 )
@@ -710,12 +619,22 @@ public final class OrigamiSettingsScreen
     }
 
     private void createOrigamiItem() {
+        String cpFileName = this.cpFileName;
+        if (nameInput != null) {
+            try {
+                cpFileName = DrawingCp.fileName(nameInput.getValue());
+            } catch (IllegalArgumentException e) {
+                showCreateItemError(I18n.get("gui.origamimod.save.invalid"));
+                setFocused(nameInput);
+                return;
+            }
+        }
 
         if (cpFileName == null
                 || cpFileName.isBlank()) {
 
             showCreateItemError(
-                    "CPファイル名が不正です"
+                    I18n.get("gui.origamimod.settings.invalid")
             );
 
             return;
@@ -726,8 +645,7 @@ public final class OrigamiSettingsScreen
                 > CreateOrigamiItemPayload.MAX_FILE_NAME_LENGTH) {
 
             showCreateItemError(
-                    "CPファイル名が長すぎるため"
-                            + "アイテム化できません"
+                    I18n.get("gui.origamimod.settings.long")
             );
 
             return;
@@ -743,8 +661,7 @@ public final class OrigamiSettingsScreen
                 )) {
 
             showCreateItemError(
-                    "CPファイルではないため"
-                            + "アイテム化できません"
+                    I18n.get("gui.origamimod.settings.type")
             );
 
             return;
@@ -754,8 +671,7 @@ public final class OrigamiSettingsScreen
         if (cpData.length == 0) {
 
             showCreateItemError(
-                    "CPデータが空のため"
-                            + "アイテム化できません"
+                    I18n.get("gui.origamimod.settings.empty")
             );
 
             return;
@@ -766,8 +682,7 @@ public final class OrigamiSettingsScreen
                 > CreateOrigamiItemPayload.MAX_CP_BYTES) {
 
             showCreateItemError(
-                    "CPデータが大きすぎるため"
-                            + "アイテム化できません"
+                    I18n.get("gui.origamimod.settings.large")
             );
 
             return;
@@ -809,7 +724,7 @@ public final class OrigamiSettingsScreen
 
 
             showCreateItemError(
-                    "折り紙画像の生成に失敗しました"
+                    I18n.get("gui.origamimod.settings.export")
             );
 
             return;
@@ -844,7 +759,7 @@ public final class OrigamiSettingsScreen
 
 
             showCreateItemError(
-                    "展開図の保存に失敗しました"
+                    I18n.get("gui.origamimod.settings.upload")
             );
 
             return;
@@ -865,7 +780,7 @@ public final class OrigamiSettingsScreen
 
 
             showCreateItemError(
-                    "折り紙画像の送信に失敗しました"
+                    I18n.get("gui.origamimod.settings.image")
             );
 
             return;
@@ -952,15 +867,15 @@ public final class OrigamiSettingsScreen
                 new OrigamiAppearance(
                         COLOR_PRESETS[
                                 frontColorIndex
-                                ].color(),
+                                ],
 
                         COLOR_PRESETS[
                                 backColorIndex
-                                ].color(),
+                                ],
 
                         COLOR_PRESETS[
                                 edgeColorIndex
-                                ].color()
+                                ]
                 );
 
         rebuildPreview();
@@ -974,44 +889,21 @@ public final class OrigamiSettingsScreen
     // =========================================================
 
     private Component getUseTypeText() {
-
-        return Component.literal(
-                "用途: "
-                        + useType.displayName()
-        );
+        return Component.translatable("gui.origamimod.settings.use",
+                Component.translatable("gui.origamimod.use." + useType.name().toLowerCase(Locale.ROOT)));
     }
-
 
     private Component getSideText() {
-
-        return Component.literal(
-                showBack
-                        ? "表示: 裏  ⇄"
-                        : "表示: 表  ⇄"
-        );
+        return showBack ? Component.translatable("gui.origamimod.settings.show_back") : Component.translatable("gui.origamimod.settings.show_front");
     }
 
-
-    private String getZoomText() {
-
-        return String.format(
-                Locale.ROOT,
-                "Zoom: %.0f%%",
-                previewZoom
-                        * 100.0
-        );
+    private Component getZoomText() {
+        return Component.translatable("gui.origamimod.settings.zoom", Math.round(previewZoom * 100));
     }
 
-
-    private String getAngleText() {
-
-        return String.format(
-                Locale.ROOT,
-                "Angle: %d°",
-                previewAngle
-        );
+    private Component getAngleText() {
+        return Component.translatable("gui.origamimod.settings.angle", previewAngle);
     }
-
 
     // =========================================================
     // Rendering
@@ -1032,16 +924,18 @@ public final class OrigamiSettingsScreen
                 partialTicks
         );
 
-        String title = "折り紙設定";
-        graphics.text(font, title, previewLeft, 10, 0xFFFFFFFF);
-
-        // 長いファイル名は表示だけを省略し、元の名前は保持する。
-        int nameWidth = width - previewLeft * 2 - font.width(title) - 10;
-        String name = "CP: " + cpFileName;
-        if (font.width(name) > nameWidth) {
-            name = font.plainSubstrByWidth(name, nameWidth - font.width("…")) + "…";
+        graphics.text(font, getTitle(), previewLeft, 10, 0xFFFFFFFF);
+        if (nameInput != null) {
+            Component label = Component.translatable("gui.origamimod.settings.name");
+            graphics.text(font, label, nameInput.getX() - font.width(label) - 5, 10, 0xFFCCCCCC);
+        } else {
+            int nameWidth = width - previewLeft * 2 - font.width(getTitle()) - 10;
+            String name = "CP: " + cpFileName;
+            if (font.width(name) > nameWidth) {
+                name = font.plainSubstrByWidth(name, nameWidth - font.width("…")) + "…";
+            }
+            graphics.text(font, name, width - previewLeft - font.width(name), 10, 0xFFAAAAAA);
         }
-        graphics.text(font, name, width - previewLeft - font.width(name), 10, 0xFFAAAAAA);
 
 
         // =========================================================

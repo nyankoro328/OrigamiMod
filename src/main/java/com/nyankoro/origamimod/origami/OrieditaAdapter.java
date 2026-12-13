@@ -121,6 +121,17 @@ public final class OrieditaAdapter {
                         cpInput
                 );
 
+        return foldLoaded(loaded, startingFaceId, debugDirectory, rearView);
+    }
+
+    public static OrigamiFoldResult foldFront(CpLoader.LoadResult loaded)
+            throws IOException, InterruptedException, FoldingException {
+        return foldLoaded(loaded, -1, null, false);
+    }
+
+    private static OrigamiFoldResult foldLoaded(
+            CpLoader.LoadResult loaded, int startingFaceId, Path debugDirectory, boolean rearView
+    ) throws IOException, InterruptedException, FoldingException {
         LineSegmentSet rawInput =
                 loaded.rawLineSegmentSet();
 

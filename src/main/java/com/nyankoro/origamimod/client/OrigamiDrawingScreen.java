@@ -10,8 +10,10 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.resources.language.I18n;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 final class OrigamiDrawingScreen extends Screen {
@@ -32,9 +34,13 @@ final class OrigamiDrawingScreen extends Screen {
     private EditBox input;
     private Button halve;
     private Button twice;
+    private Button trial;
+    private String savedName;
+    private String trialName;
+    private byte[] savedData;
 
     OrigamiDrawingScreen(Screen parent) {
-        super(Component.literal("新規作図"));
+        super(Component.translatable("gui.origamimod.drawing.title"));
         this.parent = parent;
     }
 
@@ -44,13 +50,13 @@ final class OrigamiDrawingScreen extends Screen {
         panning = false;
         erase = null;
         input = addRenderableWidget(new EditBox(font, LEFT + 40, 30, PANEL - 40, 20,
-                Component.literal("グリッド分割数")));
+                Component.translatable("gui.origamimod.drawing.divisions")));
         input.setMaxLength(4);
         input.setCentered(true);
-        halve = addRenderableWidget(Button.builder(Component.literal("1/2"),
+        halve = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.half"),
                         button -> input.setValue(Integer.toString(grid.divisions() / 2)))
                 .pos(LEFT, 54).size(48, 20).build());
-        twice = addRenderableWidget(Button.builder(Component.literal("×2"),
+        twice = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.double"),
                         button -> input.setValue(Integer.toString(grid.divisions() * 2)))
                 .pos(LEFT + 52, 54).size(48, 20).build());
         input.setResponder(this::updateGrid);
@@ -60,18 +66,54 @@ final class OrigamiDrawingScreen extends Screen {
             visible = !visible;
             button.setMessage(visibilityLabel());
         }).pos(LEFT, 78).size(PANEL, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("山折り"), button -> selected = Fold.MOUNTAIN)
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.mountain"), button -> selected = Fold.MOUNTAIN)
                 .pos(LEFT, 102).size(48, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("谷折り"), button -> selected = Fold.VALLEY)
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.valley"), button -> selected = Fold.VALLEY)
                 .pos(LEFT + 52, 102).size(48, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("直線"), button -> switchTool(false))
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.line"), button -> switchTool(false))
                 .pos(LEFT, 126).size(38, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("角二等分"), button -> switchTool(true))
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.bisect"), button -> switchTool(true))
                 .pos(LEFT + 42, 126).size(58, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("表示リセット"), button -> camera.reset())
-                .pos(LEFT, height - 54).size(PANEL, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("戻る"), button -> onClose())
-                .pos(LEFT, height - 30).size(PANEL, 20).build());
+        trial = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.fold.trial"), button -> {
+            byte[] data = document.toCp();
+            String name = Arrays.equals(savedData, data) ? savedName : getTitle().getString() + ".cp";
+            minecraft.gui.setScreen(new DrawingFoldScreen(this, name, data));
+        }).pos(LEFT, height - 54).size(54, 20).build());
+        trial.active = !document.isEmpty();
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.save"), button -> {
+            String name = savedName == null ? "" : savedName.substring(0, savedName.length() - 3);
+            minecraft.gui.setScreen(new DrawingSaveScreen(this, name, document.toCp()));
+        }).pos(LEFT + 58, height - 54).size(42, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.reset"), button -> camera.reset())
+                .pos(LEFT, height - 30).size(62, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.back"), button -> onClose())
+                .pos(LEFT + 66, height - 30).size(34, 20).build());
+    }
+
+    String trialName(String fallbackFileName) {
+        return trialName != null ? trialName : fallbackFileName.substring(0, fallbackFileName.length() - 3);
+    }
+
+    void setTrialName(String name) {
+        trialName = name;
+    }
+
+    void saved(String name, byte[] data) {
+        trialName = null;
+        savedName = name;
+        savedData = data;
+    }
+
+    @Override
+    protected void setInitialFocus() {
+        // Escで復帰したときも分割数欄にキー入力を取られず、すぐにUndoできるようにする。
+        clearFocus();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        trial.active = !document.isEmpty();
     }
 
     private void switchTool(boolean bisect) {
@@ -87,7 +129,7 @@ final class OrigamiDrawingScreen extends Screen {
     }
 
     private Component visibilityLabel() {
-        return Component.literal(visible ? "グリッド: ON" : "グリッド: OFF");
+        return Component.literal(visible ? I18n.get("gui.origamimod.drawing.on") : I18n.get("gui.origamimod.drawing.off"));
     }
 
     @Override
@@ -195,15 +237,15 @@ final class OrigamiDrawingScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (document.isEmpty()) {
+        if (savedData == null ? document.isEmpty() : Arrays.equals(savedData, document.toCp())) {
             minecraft.gui.setScreen(parent);
             return;
         }
         minecraft.gui.setScreen(new ConfirmScreen(
                 discard -> minecraft.gui.setScreen(discard ? parent : this),
-                Component.literal("作図を終了しますか？"),
-                Component.literal("描いた線は保存されません。"),
-                Component.literal("破棄して戻る"), Component.literal("作図を続ける")));
+                Component.translatable("gui.origamimod.drawing.exit"),
+                Component.translatable("gui.origamimod.drawing.warning"),
+                Component.translatable("gui.origamimod.drawing.discard"), Component.translatable("gui.origamimod.drawing.continue")));
     }
 
     @Override
@@ -217,29 +259,29 @@ final class OrigamiDrawingScreen extends Screen {
         graphics.text(font, title, LEFT, 12, 0xFFFFFFFF);
         String zoom = camera.percent() + "%";
         graphics.text(font, zoom, CANVAS_LEFT - font.width(zoom), 12, 0xFFCCCCCC);
-        graphics.text(font, "分割数", LEFT, 36, 0xFFCCCCCC);
+        graphics.text(font, I18n.get("gui.origamimod.drawing.grid"), LEFT, 36, 0xFFCCCCCC);
         Fold fold = selected.effective(minecraft.hasControlDown());
         int activeX = fold == Fold.MOUNTAIN ? LEFT : LEFT + 52;
         graphics.fill(activeX, 122, activeX + 48, 124, fold.color);
         graphics.fill(angleMode ? LEFT + 42 : LEFT, 146, angleMode ? CANVAS_LEFT : LEFT + 38, 148, 0xFF38E3DD);
         if (erase != null) {
-            graphics.text(font, "削除中  Escで取消", LEFT, 151, 0xFFFFBB66);
+            graphics.text(font, I18n.get("gui.origamimod.drawing.erase"), LEFT, 151, 0xFFFFBB66);
         } else if (!valid) {
-            graphics.text(font, "1～" + DrawingGrid.MAX + " を入力", LEFT, 151, 0xFFFF8888);
+            graphics.text(font, I18n.get("gui.origamimod.drawing.range", DrawingGrid.MAX), LEFT, 151, 0xFFFF8888);
         } else if (angleMode) {
-            graphics.text(font, angle.hint(), LEFT, 151, 0xFFFFFFFF);
+            graphics.text(font, Component.translatable(angle.hint()), LEFT, 151, 0xFFFFFFFF);
         } else if (visible && step > 1) {
-            graphics.text(font, step + "本ごとに表示", LEFT, 151, 0xFFCCCCCC);
+            graphics.text(font, I18n.get("gui.origamimod.drawing.step", step), LEFT, 151, 0xFFCCCCCC);
         } else {
-            graphics.text(font, document.start() == null ? "始点を選択" : "終点を選択", LEFT, 151, 0xFFFFFFFF);
+            graphics.text(font, document.start() == null ? I18n.get("gui.origamimod.drawing.start") : I18n.get("gui.origamimod.drawing.end"), LEFT, 151, 0xFFFFFFFF);
         }
 
         int count = document.markers().size();
-        String status = !document.checked() ? "頂点判定中断" : "頂点の矛盾: " + count;
+        String status = !document.checked() ? I18n.get("gui.origamimod.drawing.interrupted") : I18n.get("gui.origamimod.drawing.conflicts", count);
         int statusColor = !document.checked() ? 0xFFFFCC68 : count == 0 ? 0xFF89EF9D : 0xFFFF9885;
         graphics.text(font, status, LEFT, 167, statusColor);
         if (mouseX >= LEFT && mouseX < CANVAS_LEFT && mouseY >= 165 && mouseY < 179) {
-            graphics.setTooltipForNextFrame(Component.literal("頂点ごとの判定です。作品全体の重なり順は未判定です。"),
+            graphics.setTooltipForNextFrame(Component.translatable("gui.origamimod.drawing.check_hint"),
                     mouseX, mouseY);
         }
 
@@ -253,7 +295,7 @@ final class OrigamiDrawingScreen extends Screen {
             graphics.text(font, String.format(Locale.ROOT, "X: %.2f", target.point().x()), LEFT, 183, 0xFFFFFFFF);
             graphics.text(font, String.format(Locale.ROOT, "Y: %.2f", target.point().y()), LEFT, 194, 0xFFFFFFFF);
             if (height >= 272) {
-                graphics.text(font, target.vertex() ? "頂点" : "グリッド交点", LEFT, 205, 0xFFFFFFFF);
+                graphics.text(font, target.vertex() ? I18n.get("gui.origamimod.drawing.vertex") : I18n.get("gui.origamimod.drawing.grid_point"), LEFT, 205, 0xFFFFFFFF);
             }
         }
 
@@ -342,7 +384,7 @@ final class OrigamiDrawingScreen extends Screen {
         }
         if (hovered != null && mouseX >= CANVAS_LEFT && erase == null && !panning
                 && document.start() == null && !angle.active()) {
-            graphics.setTooltipForNextFrame(Component.literal(hovered.reason()), (int) mouseX, (int) mouseY);
+            graphics.setTooltipForNextFrame(Component.translatable(hovered.reason()), (int) mouseX, (int) mouseY);
         }
     }
 
