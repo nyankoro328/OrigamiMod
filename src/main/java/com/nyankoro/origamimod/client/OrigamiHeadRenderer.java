@@ -81,15 +81,22 @@ public final class OrigamiHeadRenderer implements SpecialModelRenderer<OrigamiHe
         poses.mulPose(Axis.ZP.rotationDegrees(fit.roll()));
         float scale = baseSize * fit.size() / 100F;
         poses.scale(scale, scale, scale);
-        side(poses, nodes, data.backSideOutward() ? textures.back() : textures.front(), -1, data.angle(), light);
-        side(poses, nodes, data.backSideOutward() ? textures.front() : textures.back(), 1, -data.angle(), light);
+        bothSides(poses, nodes, textures, data.backSideOutward(), -1, data.angle(), light);
         poses.popPose();
     }
 
-    private static void side(PoseStack poses, SubmitNodeCollector nodes, Identifier texture,
-                             int direction, int angle, int light) {
+    static void bothSides(PoseStack poses, SubmitNodeCollector nodes, OrigamiTextureCache.TexturePair textures,
+                          boolean backOut, int direction, int angle, int light) {
+        // 裏側は頂点順が逆。裏のPNGだけUを反転し、同じ点が両面で重なるようにする。
+        side(poses, nodes, textures, backOut, direction, angle, light);
+        side(poses, nodes, textures, !backOut, -direction, -angle, light);
+    }
+
+    private static void side(PoseStack poses, SubmitNodeCollector nodes, OrigamiTextureCache.TexturePair textures,
+                             boolean useBack, int direction, int angle, int light) {
+        Identifier texture = useBack ? textures.back() : textures.front();
         nodes.submitCustomGeometry(poses, RenderTypes.entityCutoutCull(texture), (pose, vertices) ->
                 OrigamiDisplayEntityRenderer.renderQuad(vertices, pose, new Vec3(direction, 0, 0),
-                        new Vec3(0, 0, direction), HALF_SIZE, HALF_SIZE, false, angle, light));
+                        new Vec3(0, 0, direction), HALF_SIZE, HALF_SIZE, false, useBack, angle, light));
     }
 }

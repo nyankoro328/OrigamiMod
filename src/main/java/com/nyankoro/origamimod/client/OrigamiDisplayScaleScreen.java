@@ -3,7 +3,11 @@ package com.nyankoro.origamimod.client;
 import com.nyankoro.origamimod.network
         .UpdateOrigamiDisplayScalePayload;
 
+import com.nyankoro.origamimod.origami.WorkInfo;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -21,6 +25,7 @@ public final class OrigamiDisplayScaleScreen
         extends Screen {
 
     private final int entityId;
+    private final WorkInfo work;
 
     private float scale;
 
@@ -29,13 +34,15 @@ public final class OrigamiDisplayScaleScreen
 
     public OrigamiDisplayScaleScreen(
             int entityId,
-            float scale
+            float scale,
+            WorkInfo work
     ) {
 
         super(
                 Component.translatable("gui.origamimod.scale.title")
         );
 
+        this.work = work;
         this.entityId =
                 entityId;
 
@@ -61,8 +68,12 @@ public final class OrigamiDisplayScaleScreen
         int buttonWidth =
                 80;
 
-        int gap =
-                4;
+        if (!work.link().isEmpty()) {
+            addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.work.link"),
+                            ConfirmLinkScreen.confirmLink(this, work.link(), false))
+                    .pos(centerX - 84, centerY - 48).size(168, 20)
+                    .tooltip(Tooltip.create(Component.literal(work.link()))).build());
+        }
 
 
         /*
@@ -188,6 +199,25 @@ public final class OrigamiDisplayScaleScreen
         );
     }
 
+
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float tick) {
+        super.extractBackground(g, mx, my, tick);
+        int y = height / 2 - (work.link().isEmpty() ? 42 : 66);
+        if (!work.author().isEmpty()) {
+            line(g, Component.translatable("gui.origamimod.work.author", work.author()), y, mx, my, 0xFFDDDDDD);
+            y -= 16;
+        }
+        line(g, work.title().isBlank() ? title : Component.literal(work.title()), y, mx, my, 0xFFFFFFFF);
+    }
+
+    private void line(GuiGraphicsExtractor g, Component label, int y, int mx, int my, int color) {
+        String text = label.getString();
+        if (font.width(text) > width - 24) {
+            text = font.plainSubstrByWidth(text, width - 24 - font.width("…")) + "…";
+            if (my >= y && my < y + font.lineHeight) g.setTooltipForNextFrame(label, mx, my);
+        }
+        g.text(font, text, (width - font.width(text)) / 2, y, color);
+    }
 
     private void changeScale(
             float amount

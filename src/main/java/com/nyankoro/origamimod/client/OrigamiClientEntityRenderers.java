@@ -4,6 +4,7 @@ import com.nyankoro.origamimod.OrigamiMod;
 
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
+import net.neoforged.neoforge.client.event.RegisterConditionalItemModelPropertyEvent;
 import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import net.neoforged.api.distmarker.Dist;
 
@@ -42,7 +43,13 @@ public final class OrigamiClientEntityRenderers {
     }
 
     @SubscribeEvent
-    public static void registerHeadModel(RegisterSpecialModelRendererEvent event) {
+    public static void registerItemProperties(RegisterConditionalItemModelPropertyEvent event) {
+        event.register(Identifier.fromNamespaceAndPath(OrigamiMod.MODID, "image_ready"), OrigamiItemRenderer.Ready.CODEC);
+    }
+
+    @SubscribeEvent
+    public static void registerItemModels(RegisterSpecialModelRendererEvent event) {
+        event.register(Identifier.fromNamespaceAndPath(OrigamiMod.MODID, "folded"), OrigamiItemRenderer.Unbaked.CODEC);
         event.register(Identifier.fromNamespaceAndPath(OrigamiMod.MODID, "head"), OrigamiHeadRenderer.Unbaked.CODEC);
     }
 

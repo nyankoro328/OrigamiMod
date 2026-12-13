@@ -1,4 +1,7 @@
 {
+  "gui.origamimod.work.gallery": "Gallery",
+  "gui.origamimod.work.author": "By %s",
+  "gui.origamimod.work.link": "Open link",
   "itemGroup.origamimod": "Example Mod Tab",
   "block.origamimod.example_block": "Example Block",
   "item.origamimod.example_item": "Example Item",
@@ -125,8 +128,7 @@
   "gui.origamimod.settings.angle": "Angle: %s°",
   "gui.origamimod.settings.out": "Zoom -",
   "gui.origamimod.settings.in": "Zoom +",
-  "gui.origamimod.settings.left": "-15°",
-  "gui.origamimod.settings.right": "+15°",
+  "gui.origamimod.settings.angle_step": "%s°",
   "gui.origamimod.use.wall": "Wall",
   "gui.origamimod.use.head": "Head",
   "gui.origamimod.use.chest": "Chest",

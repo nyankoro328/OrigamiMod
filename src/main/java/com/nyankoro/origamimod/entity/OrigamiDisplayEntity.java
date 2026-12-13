@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemStack;
 
 import com.nyankoro.origamimod.OrigamiMod;
+import com.nyankoro.origamimod.origami.WorkInfo;
 
 import net.minecraft.network.chat.Component;
 
@@ -400,6 +401,13 @@ public final class OrigamiDisplayEntity
                         this.position()
                 )
         );
+    }
+
+    private WorkInfo displayWork() {
+        if (storedItem.isEmpty()) return WorkInfo.EMPTY;
+        var work = storedItem.getOrDefault(OrigamiMod.ORIGAMI_DATA.get(), OrigamiItemData.DEFAULT).work();
+        if (!work.title().isEmpty()) return work;
+        return new WorkInfo(storedItem.getHoverName().getString(), work.author(), work.link());
     }
 
     public float getDisplayScale() {
@@ -934,7 +942,8 @@ public final class OrigamiDisplayEntity
                     serverPlayer,
                     new OpenOrigamiDisplayScaleEditorPayload(
                             this.getId(),
-                            this.getDisplayScale()
+                            this.getDisplayScale(),
+                            displayWork()
                     )
             );
         }

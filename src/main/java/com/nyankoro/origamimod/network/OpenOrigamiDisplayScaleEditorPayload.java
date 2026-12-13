@@ -1,6 +1,7 @@
 package com.nyankoro.origamimod.network;
 
 import com.nyankoro.origamimod.OrigamiMod;
+import com.nyankoro.origamimod.origami.WorkInfo;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -16,7 +17,8 @@ import net.minecraft.resources.Identifier;
  */
 public record OpenOrigamiDisplayScaleEditorPayload(
         int entityId,
-        float scale
+        float scale,
+        WorkInfo work
 ) implements CustomPacketPayload {
 
     public static final Type<OpenOrigamiDisplayScaleEditorPayload>
@@ -52,6 +54,7 @@ public record OpenOrigamiDisplayScaleEditorPayload(
         buffer.writeFloat(
                 payload.scale()
         );
+        payload.work().write(buffer);
     }
 
 
@@ -61,7 +64,8 @@ public record OpenOrigamiDisplayScaleEditorPayload(
 
         return new OpenOrigamiDisplayScaleEditorPayload(
                 buffer.readVarInt(),
-                buffer.readFloat()
+                buffer.readFloat(),
+                WorkInfo.read(buffer)
         );
     }
 

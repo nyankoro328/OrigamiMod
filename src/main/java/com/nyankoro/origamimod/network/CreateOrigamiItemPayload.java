@@ -1,6 +1,7 @@
 package com.nyankoro.origamimod.network;
 
 import com.nyankoro.origamimod.OrigamiMod;
+import com.nyankoro.origamimod.origami.WorkInfo;
 import com.nyankoro.origamimod.origami.OrigamiItemData;
 import com.nyankoro.origamimod.origami.OrigamiUseType;
 import com.nyankoro.origamimod.origami.OrigamiVisualAssetId;
@@ -41,7 +42,8 @@ public record CreateOrigamiItemPayload(
         int backColor,
         int edgeColor,
         boolean backSideOutward,
-        int angle
+        int angle,
+        WorkInfo work
 ) implements CustomPacketPayload {
 
 
@@ -114,6 +116,7 @@ public record CreateOrigamiItemPayload(
         buffer.writeInt(
                 payload.angle()
         );
+        payload.work().write(buffer);
     }
 
 
@@ -164,7 +167,8 @@ public record CreateOrigamiItemPayload(
                 backColor,
                 edgeColor,
                 backSideOutward,
-                angle
+                angle,
+                WorkInfo.read(buffer)
         );
     }
 
@@ -251,7 +255,8 @@ public record CreateOrigamiItemPayload(
                         payload.backColor(),
                         payload.edgeColor(),
                         payload.backSideOutward(),
-                        payload.angle()
+                        payload.angle(),
+                        payload.work()
                 )
         );
 

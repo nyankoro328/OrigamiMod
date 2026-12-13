@@ -181,7 +181,7 @@ final class OrigamiColorScreen extends Screen {
         super.extractBackground(g, mx, my, tick);
         if (dirty) {
             spans = OrigamiPreviewRasterizer.rasterize(showBack ? back : front, previewWidth, previewHeight,
-                    zoom, angle, appearance());
+                    zoom, angle, appearance(), showBack);
             dirty = false;
         }
         g.text(font, title, 10, 13, 0xFFFFFFFF);

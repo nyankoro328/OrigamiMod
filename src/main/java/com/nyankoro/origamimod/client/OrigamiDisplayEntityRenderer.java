@@ -386,6 +386,7 @@ public final class OrigamiDisplayEntityRenderer
                                         halfWidth,
                                         halfHeight,
                                         rearView,
+                                        state.backSideOutward,
                                         state.displayAngle,
                                         state.lightCoords
                                 )
@@ -408,6 +409,7 @@ public final class OrigamiDisplayEntityRenderer
             float halfWidth,
             float halfHeight,
             boolean rearView,
+            boolean mirrorX,
             int displayAngle,
             int lightCoords
     ) {
@@ -436,20 +438,16 @@ public final class OrigamiDisplayEntityRenderer
                 );
 
 
-        /*
-         * 表裏とも同じUV。
-         *
-         * 裏側へ回り込んだ際の左右反転は
-         * Quadを反対側から見ることで
-         * 自然に発生する。
-         */
+        // 壁掛けは両面で同じ頂点順を使うため、裏を外向きにした場合だけ両面のUVを反転する。
+        float leftU = mirrorX ? 1F : 0F;
+        float rightU = 1F - leftU;
         addVertex(
                 consumer,
                 pose,
                 frontRight,
                 -halfWidth,
                 -halfHeight,
-                0.0F,
+                leftU,
                 1.0F,
                 normalX,
                 normalY,
@@ -465,7 +463,7 @@ public final class OrigamiDisplayEntityRenderer
                 frontRight,
                 halfWidth,
                 -halfHeight,
-                1.0F,
+                rightU,
                 1.0F,
                 normalX,
                 normalY,
@@ -481,7 +479,7 @@ public final class OrigamiDisplayEntityRenderer
                 frontRight,
                 halfWidth,
                 halfHeight,
-                1.0F,
+                rightU,
                 0.0F,
                 normalX,
                 normalY,
@@ -497,7 +495,7 @@ public final class OrigamiDisplayEntityRenderer
                 frontRight,
                 -halfWidth,
                 halfHeight,
-                0.0F,
+                leftU,
                 0.0F,
                 normalX,
                 normalY,

@@ -4,6 +4,7 @@ import com.nyankoro.origamimod.origami.OrigamiFoldResult;
 import com.nyankoro.origamimod.origami.OrigamiUseType;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -102,7 +103,7 @@ public final class OrigamiSettingsScreen
 
     private int zoomLabelY;
 
-    private int angleLabelY;
+    private AngleSlider angleSlider;
 
     private Button useTypeButton;
 
@@ -177,10 +178,10 @@ public final class OrigamiSettingsScreen
         controlsLeft = previewLeft + previewWidth + gap;
 
 
-        // 用途、表裏、ズーム、角度、リセット、色の6行と、ズーム・角度の見出し2つ。
-        int rows = 6;
+        // 角度はスライダーと微調整ボタンの2行。見出しはズームのみ。
+        int rows = 7;
         int labelHeight = font.lineHeight + 4;
-        int rowSpace = previewHeight - 2 * labelHeight;
+        int rowSpace = previewHeight - labelHeight;
         int rowGap = Math.clamp((rowSpace - rows * 20) / (rows - 1), 2, 12);
         int buttonHeight = Math.clamp((rowSpace - (rows - 1) * rowGap) / rows, 14, 20);
         int rowStep = buttonHeight + rowGap;
@@ -310,48 +311,18 @@ public final class OrigamiSettingsScreen
         // 2D Angle
         // =========================================================
 
-        angleLabelY = y + rowStep;
-        y = angleLabelY + labelHeight;
-
-        this.addRenderableWidget(
-                Button.builder(
-                                Component.translatable("gui.origamimod.settings.left"),
-                                button ->
-                                        changeAngle(
-                                                -15
-                                        )
-                        )
-                        .pos(
-                                controlsLeft,
-                                y
-                        )
-                        .size(
-                                halfWidth,
-                                buttonHeight
-                        )
-                        .build()
-        );
-
-        this.addRenderableWidget(
-                Button.builder(
-                                Component.translatable("gui.origamimod.settings.right"),
-                                button ->
-                                        changeAngle(
-                                                15
-                                        )
-                        )
-                        .pos(
-                                controlsLeft
-                                        + halfWidth
-                                        + 4,
-                                y
-                        )
-                        .size(
-                                halfWidth,
-                                buttonHeight
-                        )
-                        .build()
-        );
+        y += rowStep;
+        angleSlider = addRenderableWidget(new AngleSlider(controlsLeft, y, controlsWidth, buttonHeight));
+        y += rowStep;
+        int[] steps = {-15, -1, 1, 15};
+        for (int i = 0; i < steps.length; i++) {
+            int step = steps[i];
+            int left = i * (controlsWidth + 2) / steps.length;
+            int right = (i + 1) * (controlsWidth + 2) / steps.length - 2;
+            var label = Component.translatable("gui.origamimod.settings.angle_step", step > 0 ? "+" + step : step);
+            addRenderableWidget(Button.builder(label, b -> angleSlider.adjust(step))
+                    .pos(controlsLeft + left, y).size(right - left, buttonHeight).build());
+        }
 
 
         // =========================================================
@@ -463,17 +434,34 @@ public final class OrigamiSettingsScreen
     }
 
 
-    private void changeAngle(
-            int amount
-    ) {
+    private final class AngleSlider extends AbstractSliderButton {
+        private static final int MAX_ANGLE = 359;
 
-        previewAngle =
-                normalizeAngle(
-                        previewAngle
-                                + amount
-                );
+        AngleSlider(int x, int y, int width, int height) {
+            super(x, y, width, height, getAngleText(), previewAngle / (double) MAX_ANGLE);
+        }
 
-        rebuildPreview();
+        void adjust(int step) {
+            setValue(Math.floorMod(previewAngle + step, 360) / (double) MAX_ANGLE);
+        }
+
+        void resetAngle() {
+            value = 0;
+            previewAngle = 0;
+            updateMessage();
+        }
+
+        @Override protected void updateMessage() {
+            setMessage(getAngleText());
+        }
+
+        @Override protected void applyValue() {
+            int angle = (int) Math.round(value * MAX_ANGLE);
+            if (angle != previewAngle) {
+                previewAngle = angle;
+                rebuildPreview();
+            }
+        }
     }
 
     void setAppearance(OrigamiAppearance colors) {
@@ -589,7 +577,7 @@ public final class OrigamiSettingsScreen
 
         var item = new CreateOrigamiItemPayload(cpFileName.substring(0, cpFileName.length() - 3),
                 exportResult.visualAssetId(), useType, appearance.frontColor(), appearance.backColor(),
-                appearance.edgeColor(), showBack, previewAngle);
+                appearance.edgeColor(), showBack, previewAngle, BundledPatterns.identify(cpData));
         pending = new Pending(System.nanoTime(), exportResult, item);
         waitTicks = 200;
         createItemButton.active = false;
@@ -648,8 +636,7 @@ public final class OrigamiSettingsScreen
         previewZoom =
                 1.0;
 
-        previewAngle =
-                0;
+        angleSlider.resetAngle();
 
         if (sideButton != null) {
 
@@ -674,7 +661,8 @@ public final class OrigamiSettingsScreen
                                 previewHeight,
                                 previewZoom,
                                 previewAngle,
-                                appearance
+                                appearance,
+                                showBack
                         );
     }
 
@@ -791,29 +779,12 @@ public final class OrigamiSettingsScreen
         // =========================================================
 
         graphics.text(font, getZoomText(), controlsLeft, zoomLabelY, 0xFFFFFFFF);
-        graphics.text(font, getAngleText(), controlsLeft, angleLabelY, 0xFFFFFFFF);
     }
 
 
     // =========================================================
     // Utilities
     // =========================================================
-
-    private int normalizeAngle(
-            int angle
-    ) {
-
-        int result =
-                angle % 360;
-
-        if (result < 0) {
-            result +=
-                    360;
-        }
-
-        return result;
-    }
-
 
     private double clamp(
             double value,

@@ -31,7 +31,8 @@ public record OrigamiItemData(
         int backColor,
         int edgeColor,
         boolean backSideOutward,
-        int angle
+        int angle,
+        WorkInfo work
 ) {
 
     public static final String UNASSIGNED =
@@ -51,7 +52,8 @@ public record OrigamiItemData(
                     0xFF4EA5D9,
                     0xFF202020,
                     false,
-                    0
+                    0,
+                    WorkInfo.EMPTY
             );
 
 
@@ -139,7 +141,9 @@ public record OrigamiItemData(
                                                     )
                                                     .forGetter(
                                                             OrigamiItemData::angle
-                                                    )
+                                                    ),
+                                            WorkInfo.CODEC.optionalFieldOf("work", WorkInfo.EMPTY)
+                                                    .forGetter(OrigamiItemData::work)
                                     )
                                     .apply(
                                             instance,
@@ -194,6 +198,7 @@ public record OrigamiItemData(
                         buffer.writeInt(
                                 data.angle()
                         );
+                        data.work().write(buffer);
                     },
 
                     buffer ->
@@ -206,7 +211,8 @@ public record OrigamiItemData(
                                     buffer.readInt(),
                                     buffer.readInt(),
                                     buffer.readBoolean(),
-                                    buffer.readInt()
+                                    buffer.readInt(),
+                                    WorkInfo.read(buffer)
                             )
             );
 

@@ -210,6 +210,16 @@ public final class OrigamiPreviewRasterizer {
 
 
 
+    // 保存用PNGと同じ座標系で描いてから反転し、輪郭の丸めも左右で一致させる。
+    // 回転前に左右反転するのと同じ結果になるよう、裏面では回転の符号を逆にする。
+    static List<Span> rasterize(OrigamiFoldResult result, int width, int height, double zoom,
+                                double angleDegrees, OrigamiAppearance appearance, boolean mirrorX) {
+        var spans = rasterize(result, width, height, zoom, mirrorX ? -angleDegrees : angleDegrees, appearance);
+        if (!mirrorX) return spans;
+        return spans.stream().map(s -> new Span(s.y(), width - 1 - s.xEnd(),
+                width - 1 - s.xStart(), s.color())).toList();
+    }
+
     public static List<Span> rasterize(
             OrigamiFoldResult result,
             int width,

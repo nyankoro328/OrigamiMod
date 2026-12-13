@@ -88,7 +88,8 @@ public final class OrigamiClientNetwork {
         minecraft.gui.setScreen(
                 new OrigamiDisplayScaleScreen(
                         payload.entityId(),
-                        payload.scale()
+                        payload.scale(),
+                        payload.work()
                 )
         );
     }

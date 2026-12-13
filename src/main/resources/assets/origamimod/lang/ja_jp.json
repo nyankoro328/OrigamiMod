@@ -1,4 +1,7 @@
 {
+  "gui.origamimod.work.gallery": "同梱作品",
+  "gui.origamimod.work.author": "作者: %s",
+  "gui.origamimod.work.link": "関連リンクを開く",
   "item.origamimod.origami_item": "折り紙",
   "itemGroup.origamimod": "Origami Mod",
   "gui.origamimod.back": "戻る",
@@ -116,8 +119,7 @@
   "gui.origamimod.settings.angle": "角度: %s°",
   "gui.origamimod.settings.out": "縮小",
   "gui.origamimod.settings.in": "拡大",
-  "gui.origamimod.settings.left": "-15°",
-  "gui.origamimod.settings.right": "+15°",
+  "gui.origamimod.settings.angle_step": "%s°",
   "gui.origamimod.use.wall": "壁掛け",
   "gui.origamimod.use.head": "頭",
   "gui.origamimod.use.chest": "胴",

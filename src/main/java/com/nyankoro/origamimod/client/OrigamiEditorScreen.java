@@ -160,8 +160,8 @@ public final class OrigamiEditorScreen
                         b -> foldCp())
                 .pos(right, buttonY).size(rightWidth, 20).build());
         editButton.active = foldButton.active = cpData != null;
-        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.editor.legacy"),
-                        b -> minecraft.gui.setScreen(new CreasePatternLibraryScreen(this)))
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.work.gallery"),
+                        b -> minecraft.gui.setScreen(new GalleryScreen(this)))
                 .pos(controlsX, buttonY + 25).size(newWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.editor.close"), b -> onClose())
                 .pos(right, buttonY + 25).size(rightWidth, 20).build());

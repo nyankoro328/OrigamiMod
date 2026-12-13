@@ -13,8 +13,17 @@
       }
     ],
     "fallback": {
-      "type": "minecraft:model",
-      "model": "origamimod:item/origami_item"
+      "type": "minecraft:condition",
+      "property": "origamimod:image_ready",
+      "on_true": {
+        "type": "minecraft:special",
+        "base": "origamimod:item/origami_item",
+        "model": { "type": "origamimod:folded" }
+      },
+      "on_false": {
+        "type": "minecraft:model",
+        "model": "origamimod:item/origami_item"
+      }
     }
   }
 }

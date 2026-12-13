@@ -93,6 +93,11 @@ public final class OrigamiItem
         );
 
 
+        if (!data.work().author().isEmpty()) {
+            tooltipAdder.accept(Component.translatable("gui.origamimod.work.author", data.work().author())
+                    .withStyle(ChatFormatting.GRAY));
+        }
+
         if (data.hasVisualAsset()) {
 
             tooltipAdder.accept(
