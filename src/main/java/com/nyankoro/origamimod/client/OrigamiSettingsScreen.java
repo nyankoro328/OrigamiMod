@@ -17,6 +17,7 @@ import java.util.Locale;
 import com.nyankoro.origamimod.origami.OrigamiAppearance;
 
 import com.nyankoro.origamimod.network.CreateOrigamiItemPayload;
+import com.nyankoro.origamimod.network.VisualAssetQuery;
 
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
@@ -42,6 +43,10 @@ public final class OrigamiSettingsScreen
 
     private final String cpFileName;
     private EditBox nameInput;
+    private Button createItemButton;
+    private record Pending(long id, OrigamiPngExporter.ExportResult images, CreateOrigamiItemPayload item) {}
+    private Pending pending;
+    private int waitTicks;
 
     private final OrigamiFoldResult front;
 
@@ -525,7 +530,7 @@ public final class OrigamiSettingsScreen
         // アイテム化
         // =========================================================
 
-        Button createItemButton =
+        createItemButton =
                 this.addRenderableWidget(
                         Button.builder(
                                         Component.translatable("gui.origamimod.settings.create"),
@@ -619,6 +624,7 @@ public final class OrigamiSettingsScreen
     }
 
     private void createOrigamiItem() {
+        if (pending != null) return;
         String cpFileName = this.cpFileName;
         if (nameInput != null) {
             try {
@@ -630,7 +636,7 @@ public final class OrigamiSettingsScreen
             }
         }
 
-        if (cpFileName == null
+        if (cpFileName == null || cpFileName.length() <= 3
                 || cpFileName.isBlank()) {
 
             showCreateItemError(
@@ -677,17 +683,6 @@ public final class OrigamiSettingsScreen
             return;
         }
 
-
-        if (cpData.length
-                > CreateOrigamiItemPayload.MAX_CP_BYTES) {
-
-            showCreateItemError(
-                    I18n.get("gui.origamimod.settings.large")
-            );
-
-            return;
-        }
-
         OrigamiPngExporter.ExportResult exportResult;
 
 
@@ -701,19 +696,8 @@ public final class OrigamiSettingsScreen
                     );
 
 
-            OrigamiMod.LOGGER.info(
-                    "Origami visual asset generated: "
-                            + "assetId={}, "
-                            + "front={} bytes, "
-                            + "back={} bytes, "
-                            + "frontPath={}, "
-                            + "backPath={}",
-                    exportResult.visualAssetId(),
-                    exportResult.frontByteLength(),
-                    exportResult.backByteLength(),
-                    exportResult.frontPath(),
-                    exportResult.backPath()
-            );
+            OrigamiMod.LOGGER.debug("Generated asset {} (front {} bytes, back {} bytes)",
+                    exportResult.visualAssetId(), exportResult.frontByteLength(), exportResult.backByteLength());
 
         } catch (IOException e) {
 
@@ -730,78 +714,57 @@ public final class OrigamiSettingsScreen
             return;
         }
 
-        final String creasePatternId;
-
-
         try {
-
-            creasePatternId =
-                    CreasePatternUploader.upload(
-                            cpFileName,
-                            cpData
-                    );
-
-
-            OrigamiMod.LOGGER.info(
-                    "Crease pattern prepared: "
-                            + "id={}, file={}",
-                    creasePatternId,
-                    cpFileName
-            );
-
-
-        } catch (IllegalArgumentException e) {
-
-            OrigamiMod.LOGGER.error(
-                    "Failed to upload crease pattern",
-                    e
-            );
-
-
-            showCreateItemError(
-                    I18n.get("gui.origamimod.settings.upload")
-            );
-
+            var local = LocalPatterns.keep(minecraft.gameDirectory.toPath().resolve("origami"), cpFileName, cpData);
+            String saved = LocalPatterns.name(local);
+            if (parent instanceof OrigamiDrawingScreen drawing) {
+                drawing.saved(saved, cpData);
+                nameInput.setValue(saved.substring(0, saved.length() - 3));
+            }
+            if (!saved.equals(cpFileName) && minecraft.player != null) {
+                minecraft.player.sendSystemMessage(Component.translatable("gui.origamimod.save.success", saved));
+            }
+        } catch (IOException | SecurityException | IllegalArgumentException e) {
+            OrigamiMod.LOGGER.error("Failed to keep local drawing", e);
+            showCreateItemError(I18n.get("gui.origamimod.settings.upload"));
             return;
         }
 
-        try {
-
-            OrigamiVisualAssetUploader.upload(
-                    exportResult
-            );
-
-        } catch (IllegalArgumentException e) {
-
-            OrigamiMod.LOGGER.error(
-                    "Failed to upload origami visual asset",
-                    e
-            );
-
-
-            showCreateItemError(
-                    I18n.get("gui.origamimod.settings.image")
-            );
-
-            return;
-        }
-
-
-        ClientPacketDistributor.sendToServer(
-                new CreateOrigamiItemPayload(
-                        cpFileName,
-                        creasePatternId,
-                        exportResult.visualAssetId(),
-                        useType,
-                        appearance.frontColor(),
-                        appearance.backColor(),
-                        appearance.edgeColor(),
-                        showBack,
-                        previewAngle
-                )
-        );
+        var item = new CreateOrigamiItemPayload(cpFileName.substring(0, cpFileName.length() - 3),
+                exportResult.visualAssetId(), useType, appearance.frontColor(), appearance.backColor(),
+                appearance.edgeColor(), showBack, previewAngle);
+        pending = new Pending(System.nanoTime(), exportResult, item);
+        waitTicks = 200;
+        createItemButton.active = false;
+        createItemButton.setMessage(Component.translatable("gui.origamimod.settings.checking"));
+        ClientPacketDistributor.sendToServer(new VisualAssetQuery(exportResult.visualAssetId(), pending.id()));
     }
 
+    @Override
+    public void tick() {
+        super.tick();
+        if (pending != null && --waitTicks <= 0) {
+            pending = null;
+            showCreateItemError(I18n.get("gui.origamimod.settings.image"));
+        }
+        if (pending == null && !createItemButton.active) {
+            createItemButton.active = true;
+            createItemButton.setMessage(Component.translatable("gui.origamimod.settings.create"));
+        }
+    }
+
+    void assetChecked(VisualAssetQuery.Result result) {
+        if (pending == null || pending.id() != result.requestId()) return;
+        var request = pending;
+        pending = null;
+        try {
+            if (!result.stored()) OrigamiVisualAssetUploader.upload(request.images());
+            ClientPacketDistributor.sendToServer(request.item());
+        } catch (IllegalArgumentException ex) {
+            OrigamiMod.LOGGER.error("Failed to upload origami visual asset", ex);
+            showCreateItemError(I18n.get("gui.origamimod.settings.image"));
+        }
+    }
 
     private void showCreateItemError(
             String message

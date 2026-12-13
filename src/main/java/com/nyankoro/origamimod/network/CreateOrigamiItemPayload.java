@@ -15,9 +15,10 @@ import net.minecraft.world.item.ItemStack;
 
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.Locale;
 
-import com.nyankoro.origamimod.origami.CreasePatternId;
+
+import com.nyankoro.origamimod.server.OrigamiVisualAssetStore;
+import net.minecraft.core.component.DataComponents;
 
 import java.util.UUID;
 
@@ -31,8 +32,7 @@ import java.util.UUID;
  * visualAssetIdだけをItemStackへ保存する。
  */
 public record CreateOrigamiItemPayload(
-        String cpFileName,
-        String creasePatternId,
+        String displayName,
         String visualAssetId,
         OrigamiUseType useType,
         int frontColor,
@@ -42,18 +42,12 @@ public record CreateOrigamiItemPayload(
         int angle
 ) implements CustomPacketPayload {
 
-    public static final int MAX_CP_BYTES =
-            1024 * 1024;
-
 
     public static final int MAX_FILE_NAME_LENGTH =
             128;
 
 
     public static final int MAX_ASSET_ID_LENGTH =
-            64;
-
-    public static final int MAX_PATTERN_ID_LENGTH =
             64;
 
 
@@ -86,11 +80,7 @@ public record CreateOrigamiItemPayload(
     ) {
 
         buffer.writeUtf(
-                payload.cpFileName()
-        );
-
-        buffer.writeUtf(
-                payload.creasePatternId()
+                payload.displayName()
         );
 
         buffer.writeUtf(
@@ -129,14 +119,9 @@ public record CreateOrigamiItemPayload(
             RegistryFriendlyByteBuf buffer
     ) {
 
-        String cpFileName =
+        String displayName =
                 buffer.readUtf(
                         MAX_FILE_NAME_LENGTH
-                );
-
-        String creasePatternId =
-                buffer.readUtf(
-                        MAX_PATTERN_ID_LENGTH
                 );
 
 
@@ -169,8 +154,8 @@ public record CreateOrigamiItemPayload(
 
 
         return new CreateOrigamiItemPayload(
-                cpFileName,
-                creasePatternId,
+                displayName,
+
                 visualAssetId,
                 useType,
                 frontColor,
@@ -223,6 +208,11 @@ public record CreateOrigamiItemPayload(
          * 別々にアイテム化した作品には
          * 別のorigamiIdを発行する。
          */
+        if (!OrigamiVisualAssetStore.exists(player.level().getServer(), payload.visualAssetId())) {
+            player.sendSystemMessage(Component.translatable("gui.origamimod.settings.image"));
+            return;
+        }
+
         String origamiId =
                 UUID.randomUUID()
                         .toString();
@@ -241,11 +231,12 @@ public record CreateOrigamiItemPayload(
          * visualAssetIdが
          * Server保存済みfront/back PNGへの参照になる。
          */
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(payload.displayName()));
         stack.set(
                 OrigamiMod.ORIGAMI_DATA.get(),
                 new OrigamiItemData(
                         origamiId,
-                        payload.creasePatternId(),
+                        OrigamiItemData.UNASSIGNED,
                         payload.visualAssetId(),
                         payload.useType()
                                 .name(),
@@ -277,13 +268,13 @@ public record CreateOrigamiItemPayload(
         OrigamiMod.LOGGER.info(
                 "Created origami item: "
                         + "player={}, "
-                        + "file={}, "
+                        + "name={}, "
                         + "visualAssetId={}, "
                         + "useType={}, "
                         + "angle={}",
                 player.getName()
                         .getString(),
-                payload.cpFileName(),
+                payload.displayName(),
                 payload.visualAssetId(),
                 payload.useType(),
                 payload.angle()
@@ -291,7 +282,7 @@ public record CreateOrigamiItemPayload(
 
 
         player.sendSystemMessage(
-                Component.translatable("gui.origamimod.created", payload.cpFileName())
+                Component.translatable("gui.origamimod.created", payload.displayName())
         );
     }
 
@@ -300,32 +291,12 @@ public record CreateOrigamiItemPayload(
             CreateOrigamiItemPayload payload
     ) {
 
-        if (payload.cpFileName() == null
-                || payload.cpFileName()
+        if (payload.displayName() == null
+                || payload.displayName()
                 .isBlank()
-                || payload.cpFileName()
+                || payload.displayName()
                 .length()
                 > MAX_FILE_NAME_LENGTH) {
-
-            return false;
-        }
-
-
-        if (!payload.cpFileName()
-                .toLowerCase(
-                        Locale.ROOT
-                )
-                .endsWith(
-                        ".cp"
-                )) {
-
-            return false;
-        }
-
-        if (!CreasePatternId
-                .isValidFormat(
-                        payload.creasePatternId()
-                )) {
 
             return false;
         }

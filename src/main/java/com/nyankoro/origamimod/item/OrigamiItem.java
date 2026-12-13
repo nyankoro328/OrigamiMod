@@ -166,33 +166,7 @@ public final class OrigamiItem
         }
 
 
-        if (data.hasCreasePattern()) {
 
-            tooltipAdder.accept(
-                    Component.literal(
-                                    "展開図ID: "
-                                            + data.creasePatternId()
-                                            .substring(
-                                                    0,
-                                                    12
-                                            )
-                            )
-                            .withStyle(
-                                    ChatFormatting.DARK_GRAY
-                            )
-            );
-
-        } else {
-
-            tooltipAdder.accept(
-                    Component.literal(
-                                    "展開図ID: 未設定"
-                            )
-                            .withStyle(
-                                    ChatFormatting.DARK_GRAY
-                            )
-            );
-        }
     }
 
     /*

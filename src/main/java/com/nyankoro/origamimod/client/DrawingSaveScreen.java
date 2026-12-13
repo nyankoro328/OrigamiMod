@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.util.Util;
@@ -36,7 +37,7 @@ final class DrawingSaveScreen extends Screen {
         int x = width / 2 - 120;
         int y = height / 2;
         input = addRenderableWidget(new EditBox(font, x, y - 36, 240, 20, Component.translatable("gui.origamimod.save.name")));
-        input.setMaxLength(80);
+        input.setMaxLength(252);
         input.setValue(name);
         input.setResponder(value -> {
             name = value;
@@ -53,14 +54,23 @@ final class DrawingSaveScreen extends Screen {
     }
 
     private void save() {
+        save(false);
+    }
+
+    private void save(boolean replace) {
         try {
-            String savedName = DrawingCp.save(folder, name, data).getFileName().toString();
+            String savedName = DrawingCp.fileName(name);
+            if (replace) LocalPatterns.replace(folder.resolve(savedName), data);
+            else DrawingCp.save(folder, name, data);
             parent.saved(savedName, data);
             error = false;
             status = I18n.get("gui.origamimod.save.success", savedName);
         } catch (FileAlreadyExistsException e) {
-            error = true;
-            status = I18n.get("gui.origamimod.save.exists");
+            minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
+                minecraft.gui.setScreen(this);
+                if (confirmed) save(true);
+            }, Component.translatable("gui.origamimod.local.overwrite"),
+                    Component.translatable("gui.origamimod.local.backup", DrawingCp.fileName(name))));
         } catch (IllegalArgumentException e) {
             error = true;
             status = I18n.get("gui.origamimod.save.invalid");

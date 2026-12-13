@@ -22,7 +22,7 @@ final class DrawingDocument {
     private final ArrayDeque<LineSegment[]> redo = new ArrayDeque<>();
 
     enum Fold {
-        MOUNTAIN(0xFFE73838), VALLEY(0xFF255CFF);
+        MOUNTAIN(0xFFE73838), VALLEY(0xFF255CFF), FLAT(0xFF999999);
 
         final int color;
 
@@ -31,7 +31,7 @@ final class DrawingDocument {
         }
 
         Fold effective(boolean control) {
-            if (!control) return this;
+            if (!control || this == FLAT) return this;
             return this == MOUNTAIN ? VALLEY : MOUNTAIN;
         }
     }
@@ -53,6 +53,14 @@ final class DrawingDocument {
             var a = corners.get(i);
             var b = corners.get((i + 1) % corners.size());
             pattern.addLine(a.x(), a.y(), b.x(), b.y(), LineColor.BLACK_0);
+        }
+        refreshGeometry();
+    }
+
+    DrawingDocument(byte[] data) {
+        var imported = DrawingCp.decode(data);
+        for (int i = 0; i < imported.getNumLineSegments(); i++) {
+            pattern.addLine(imported.get(i));
         }
         refreshGeometry();
     }
@@ -176,7 +184,11 @@ final class DrawingDocument {
             vertices.add(b);
             segments.add(new AngleBisector.Segment(a, b));
             if (segment.getColor() != LineColor.BLACK_0) {
-                Fold fold = segment.getColor() == LineColor.RED_1 ? Fold.MOUNTAIN : Fold.VALLEY;
+                Fold fold = switch (segment.getColor()) {
+                    case RED_1 -> Fold.MOUNTAIN;
+                    case BLUE_2 -> Fold.VALLEY;
+                    default -> Fold.FLAT;
+                };
                 lines.add(new Line(i, a, b, fold));
             }
         }

@@ -10,9 +10,6 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 import java.util.List;
 import com.nyankoro.origamimod.origami.OrigamiVisualAssetId;
 
@@ -21,7 +18,6 @@ import com.nyankoro.origamimod.origami.OrigamiVisualAssetId;
  * OrigamiFoldResultを
  * 表裏PNGへ変換する。
  *
- * PNGファイルだけでなく、
  * マルチプレイ同期で使用するbyte[]と
  * visualAssetIdも生成する。
  */
@@ -71,9 +67,7 @@ public final class OrigamiPngExporter {
     public record ExportResult(
             String visualAssetId,
             byte[] frontPng,
-            byte[] backPng,
-            Path frontPath,
-            Path backPath
+            byte[] backPng
     ) {
 
         public ExportResult {
@@ -122,7 +116,7 @@ public final class OrigamiPngExporter {
      * visualAssetIdを生成する。
      *
      * デバッグ確認用として
-     * PNGファイルもローカルへ保存する。
+     * 画像ID照会後に必要な場合だけ送信する。
      */
     public static ExportResult export(
             OrigamiFoldResult front,
@@ -161,48 +155,7 @@ public final class OrigamiPngExporter {
                 );
 
 
-        Path directory =
-                Path.of(
-                        "origami-debug",
-                        "png-export"
-                );
-
-
-        Files.createDirectories(
-                directory
-        );
-
-
-        Path frontPath =
-                directory.resolve(
-                        "front.png"
-                );
-
-        Path backPath =
-                directory.resolve(
-                        "back.png"
-                );
-
-
-        Files.write(
-                frontPath,
-                frontRendered.pngBytes()
-        );
-
-
-        Files.write(
-                backPath,
-                backRendered.pngBytes()
-        );
-
-
-        return new ExportResult(
-                visualAssetId,
-                frontRendered.pngBytes(),
-                backRendered.pngBytes(),
-                frontPath.toAbsolutePath(),
-                backPath.toAbsolutePath()
-        );
+        return new ExportResult(visualAssetId, frontRendered.pngBytes(), backRendered.pngBytes());
     }
 
 

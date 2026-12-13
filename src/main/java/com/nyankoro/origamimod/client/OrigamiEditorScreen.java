@@ -37,6 +37,7 @@ public final class OrigamiEditorScreen
 
 
     private Button foldButton;
+    private Button editButton;
 
 
     /*
@@ -143,85 +144,34 @@ public final class OrigamiEditorScreen
         /*
          * 保存済みCPライブラリ。
          */
-        this.addRenderableWidget(
-                Button.builder(
-                                Component.translatable("gui.origamimod.editor.saved"),
-                                button ->
-                                        this.minecraft.gui
-                                                .setScreen(
-                                                        new CreasePatternLibraryScreen(
-                                                                this
-                                                        )
-                                                )
-                        )
-                        .pos(
-                                controlsX + newWidth + 4,
-                                libraryButtonY
-                        )
-                        .size(
-                                controlsWidth - newWidth - 4,
-                                20
-                        )
-                        .build()
-        );
-
-
-        foldButton =
-                this.addRenderableWidget(
-                        Button.builder(
-                                        Component.translatable("gui.origamimod.editor.fold"),
-                                        button ->
-                                                foldCp()
-                                )
-                                .pos(
-                                        controlsX,
-                                        buttonY
-                                )
-                                .size(
-                                        controlsWidth,
-                                        20
-                                )
-                                .build()
-                );
-
-
-        /*
-         * CP未読込では押せない。
-         */
-        foldButton.active =
-                cpData != null;
-
-
-        this.addRenderableWidget(
-                Button.builder(
-                                Component.translatable("gui.origamimod.editor.close"),
-                                button -> {
-
-                                    closeCpPreview();
-
-                                    this.minecraft.gui
-                                            .setScreen(
-                                                    null
-                                            );
-                                }
-                        )
-                        .pos(
-                                controlsX,
-                                buttonY + 25
-                        )
-                        .size(
-                                controlsWidth,
-                                20
-                        )
-                        .build()
-        );
+        int right = controlsX + newWidth + 4;
+        int rightWidth = controlsWidth - newWidth - 4;
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.editor.saved"),
+                        b -> minecraft.gui.setScreen(new LocalPatternScreen(this)))
+                .pos(right, libraryButtonY).size(rightWidth, 20).build());
+        editButton = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.editor.edit"),
+                        b -> editPattern())
+                .pos(controlsX, buttonY).size(newWidth, 20).build());
+        foldButton = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.editor.fold"),
+                        b -> foldCp())
+                .pos(right, buttonY).size(rightWidth, 20).build());
+        editButton.active = foldButton.active = cpData != null;
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.editor.legacy"),
+                        b -> minecraft.gui.setScreen(new CreasePatternLibraryScreen(this)))
+                .pos(controlsX, buttonY + 25).size(newWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.editor.close"), b -> onClose())
+                .pos(right, buttonY + 25).size(rightWidth, 20).build());
     }
 
+    private void editPattern() {
+        try {
+            minecraft.gui.setScreen(new OrigamiDrawingScreen(this, cpFileName, cpData));
+        } catch (RuntimeException ex) {
+            status = I18n.get("gui.origamimod.editor.unsupported");
+            OrigamiMod.LOGGER.warn("Cannot edit CP", ex);
+        }
+    }
 
-    /*
-     * Minecraftウィンドウへ
-     * .cpをドロップしたときに呼ばれる。
-     */
     @Override
     public void onFilesDrop(
             List<Path> files
@@ -486,8 +436,8 @@ public final class OrigamiEditorScreen
         int step = Math.min(24, (libraryButtonY - top - font.lineHeight - 8) / 6);
         graphics.text(font, getTitle(), controlsX, top, 0xFFFFFFFF);
         graphics.text(font, "CP:", controlsX, top + step, 0xFFAAAAAA);
-        graphics.text(font, cpFileName, controlsX, top + 2 * step, 0xFFFFFFFF);
-        graphics.text(font, status, controlsX, top + 3 * step, 0xFFAAAAAA);
+        graphics.text(font, font.plainSubstrByWidth(cpFileName, controlsWidth), controlsX, top + 2 * step, 0xFFFFFFFF);
+        graphics.text(font, font.plainSubstrByWidth(status, controlsWidth), controlsX, top + 3 * step, 0xFFAAAAAA);
 
         if (cpPreview != null) {
             graphics.text(font, I18n.get("gui.origamimod.editor.lines", cpPreview.lineCount()), controlsX, top + 4 * step, 0xFFFFFFFF);
@@ -552,8 +502,7 @@ public final class OrigamiEditorScreen
 
             if (foldButton != null) {
 
-                foldButton.active =
-                        true;
+                editButton.active = foldButton.active = true;
             }
 
 

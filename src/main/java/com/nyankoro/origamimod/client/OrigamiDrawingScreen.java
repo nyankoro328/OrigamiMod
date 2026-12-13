@@ -25,7 +25,7 @@ final class OrigamiDrawingScreen extends Screen {
     private DrawingErase erase;
     private final Screen parent;
     private final DrawingGrid grid = new DrawingGrid();
-    private final DrawingDocument document = new DrawingDocument();
+    private final DrawingDocument document;
     private final AngleBisector angle = new AngleBisector();
     private boolean angleMode;
     private Fold selected = Fold.MOUNTAIN;
@@ -42,6 +42,15 @@ final class OrigamiDrawingScreen extends Screen {
     OrigamiDrawingScreen(Screen parent) {
         super(Component.translatable("gui.origamimod.drawing.title"));
         this.parent = parent;
+        this.document = new DrawingDocument();
+    }
+
+    OrigamiDrawingScreen(Screen parent, String name, byte[] data) {
+        super(Component.translatable("gui.origamimod.editor.edit"));
+        this.parent = parent;
+        this.document = new DrawingDocument(data);
+        savedName = name;
+        savedData = document.toCp();
     }
 
     @Override
@@ -76,12 +85,12 @@ final class OrigamiDrawingScreen extends Screen {
                 .pos(LEFT + 42, 126).size(58, 20).build());
         trial = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.fold.trial"), button -> {
             byte[] data = document.toCp();
-            String name = Arrays.equals(savedData, data) ? savedName : getTitle().getString() + ".cp";
+            String name = savedName != null ? savedName : getTitle().getString() + ".cp";
             minecraft.gui.setScreen(new DrawingFoldScreen(this, name, data));
         }).pos(LEFT, height - 54).size(54, 20).build());
         trial.active = !document.isEmpty();
         addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.save"), button -> {
-            String name = savedName == null ? "" : savedName.substring(0, savedName.length() - 3);
+            String name = trialName != null ? trialName : savedName == null ? "" : savedName.substring(0, savedName.length() - 3);
             minecraft.gui.setScreen(new DrawingSaveScreen(this, name, document.toCp()));
         }).pos(LEFT + 58, height - 54).size(42, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.reset"), button -> camera.reset())
@@ -102,6 +111,7 @@ final class OrigamiDrawingScreen extends Screen {
         trialName = null;
         savedName = name;
         savedData = data;
+        if (parent instanceof OrigamiEditorScreen editor) editor.loadCreasePattern(name, data);
     }
 
     @Override

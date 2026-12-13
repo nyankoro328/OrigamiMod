@@ -24,7 +24,7 @@ public final class OrigamiNetwork {
          */
         PayloadRegistrar registrar =
                 event.registrar(
-                        "11"
+                        "12"
                 );
 
 
@@ -71,22 +71,19 @@ public final class OrigamiNetwork {
          * main server tickを止めないよう
          * network threadで処理する。
          */
+        registrar.playToClient(VisualAssetQuery.Result.TYPE, VisualAssetQuery.Result.STREAM_CODEC);
+
         PayloadRegistrar uploadRegistrar =
                 registrar.executesOn(
                         HandlerThread.NETWORK
                 );
 
 
+        uploadRegistrar.playToServer(VisualAssetQuery.TYPE, VisualAssetQuery.STREAM_CODEC, VisualAssetQuery::handle);
         uploadRegistrar.playToServer(
                 UploadOrigamiVisualAssetChunkPayload.TYPE,
                 UploadOrigamiVisualAssetChunkPayload.STREAM_CODEC,
                 UploadOrigamiVisualAssetChunkPayload::handle
-        );
-
-        uploadRegistrar.playToServer(
-                UploadCreasePatternChunkPayload.TYPE,
-                UploadCreasePatternChunkPayload.STREAM_CODEC,
-                UploadCreasePatternChunkPayload::handle
         );
 
         /*

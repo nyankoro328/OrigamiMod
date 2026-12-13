@@ -1,6 +1,7 @@
 package com.nyankoro.origamimod.client;
 
 import com.nyankoro.origamimod.OrigamiMod;
+import com.nyankoro.origamimod.network.VisualAssetQuery;
 import com.nyankoro.origamimod.network
         .OrigamiVisualAssetDownloadChunkPayload;
 
@@ -43,6 +44,12 @@ public final class OrigamiClientNetwork {
     public static void register(
             RegisterClientPayloadHandlersEvent event
     ) {
+
+        event.register(VisualAssetQuery.Result.TYPE, HandlerThread.MAIN, (result, context) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof OrigamiSettingsScreen screen) {
+                screen.assetChecked(result);
+            }
+        });
 
         event.register(
                 OpenOrigamiDisplayScaleEditorPayload.TYPE,
