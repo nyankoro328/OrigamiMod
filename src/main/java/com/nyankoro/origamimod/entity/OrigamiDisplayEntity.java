@@ -142,22 +142,6 @@ public final class OrigamiDisplayEntity
      */
     private ItemStack storedItem =
             ItemStack.EMPTY;
-    /*
-     * 壁掛け折り紙の初期Hitbox。
-     *
-     * 横幅・高さは現在の表示サイズ1.5 block。
-     * 厚さは絵画風にかなり薄くする。
-     */
-    private static final double HITBOX_WIDTH =
-            1.5;
-
-    private static final double HITBOX_HEIGHT =
-            1.5;
-
-    private static final double HITBOX_THICKNESS =
-            1.0 / 16.0;
-
-
     public OrigamiDisplayEntity(
             EntityType<? extends OrigamiDisplayEntity> type,
             Level level
@@ -198,17 +182,6 @@ public final class OrigamiDisplayEntity
 
             throw new IllegalArgumentException(
                     "Invalid visualAssetId"
-            );
-        }
-
-
-        if (!isHorizontalWallFace(
-                wallFace
-        )) {
-
-            throw new IllegalArgumentException(
-                    "Origami display must be attached "
-                            + "to a horizontal wall face"
             );
         }
 
@@ -331,14 +304,6 @@ public final class OrigamiDisplayEntity
                 );
 
 
-        if (!isHorizontalWallFace(
-                direction
-        )) {
-
-            return Direction.SOUTH;
-        }
-
-
         return direction;
     }
 
@@ -358,49 +323,22 @@ public final class OrigamiDisplayEntity
             Direction wallFace
     ) {
 
-        if (!isHorizontalWallFace(
-                wallFace
-        )) {
-
-            throw new IllegalArgumentException(
-                    "Invalid wall face"
-            );
-        }
-
-
         this.entityData.set(
                 DATA_WALL_FACE,
                 wallFace.get3DDataValue()
         );
 
 
-        /*
-         * SOUTH =   0
-         * WEST  =  90
-         * NORTH = 180
-         * EAST  = 270
-         *
-         * Direction#toYRot()が
-         * この対応になっている。
-         */
-        this.setYRot(
-                wallFace.toYRot()
-        );
+        setYRot(wallFace.getStepY() == 0 ? wallFace.toYRot() : 0F);
+        setXRot(-90F * wallFace.getStepY());
+    }
 
-        this.setXRot(
-                0.0F
-        );
-
-        /*
-         * 壁方向が変わったため、
-         * NORTH/SOUTH用とEAST/WEST用の
-         * Hitboxを作り直す。
-         */
-        this.setBoundingBox(
-                makeBoundingBox(
-                        this.position()
-                )
-        );
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
+        super.onSyncedDataUpdated(accessor);
+        if (DATA_WALL_FACE.equals(accessor) || DATA_SCALE.equals(accessor)) {
+            setBoundingBox(makeBoundingBox(position()));
+        }
     }
 
     private WorkInfo displayWork() {
@@ -702,15 +640,6 @@ public final class OrigamiDisplayEntity
                 );
 
 
-        if (!isHorizontalWallFace(
-                wallFace
-        )) {
-
-            wallFace =
-                    Direction.SOUTH;
-        }
-
-
         setWallFace(
                 wallFace
         );
@@ -789,116 +718,10 @@ public final class OrigamiDisplayEntity
                         );
     }
 
-    /*
-     * 折り紙画像に合わせた薄いHitbox。
-     *
-     * Entity positionを画像中心として扱う。
-     *
-     * NORTH / SOUTH:
-     *   X方向に広く、Z方向に薄い。
-     *
-     * EAST / WEST:
-     *   Z方向に広く、X方向に薄い。
-     */
     @Override
-    protected AABB makeBoundingBox(
-            Vec3 position
-    ) {
-
-        double halfWidth =
-                HITBOX_WIDTH
-                        * 0.5;
-
-        double halfHeight =
-                HITBOX_HEIGHT
-                        * 0.5;
-
-        double halfThickness =
-                HITBOX_THICKNESS
-                        * 0.5;
-
-
-        /*
-         * SOUTH / NORTHではyawが
-         * 0 / 180付近になる。
-         *
-         * EAST / WESTでは
-         * 90 / 270付近になる。
-         *
-         * Entity生成途中でも安全に使えるよう、
-         * SynchedEntityDataではなくyawから判断する。
-         */
-        double absoluteCos =
-                Math.abs(
-                        Math.cos(
-                                Math.toRadians(
-                                        this.getYRot()
-                                )
-                        )
-                );
-
-
-        /*
-         * NORTH / SOUTH
-         *
-         * 壁面:
-         *   X-Y平面
-         *
-         * 厚さ:
-         *   Z方向
-         */
-        if (absoluteCos >= 0.5) {
-
-            return new AABB(
-                    position.x
-                            - halfWidth,
-
-                    position.y
-                            - halfHeight,
-
-                    position.z
-                            - halfThickness,
-
-                    position.x
-                            + halfWidth,
-
-                    position.y
-                            + halfHeight,
-
-                    position.z
-                            + halfThickness
-            );
-        }
-
-
-        /*
-         * EAST / WEST
-         *
-         * 壁面:
-         *   Z-Y平面
-         *
-         * 厚さ:
-         *   X方向
-         */
-        return new AABB(
-                position.x
-                        - halfThickness,
-
-                position.y
-                        - halfHeight,
-
-                position.z
-                        - halfWidth,
-
-                position.x
-                        + halfThickness,
-
-                position.y
-                        + halfHeight,
-
-                position.z
-                        + halfWidth
-        );
+    protected AABB makeBoundingBox(Vec3 position) {
+        if (entityData == null) return DisplayPlacement.bounds(position, Direction.SOUTH, 1F);
+        return DisplayPlacement.bounds(position, getWallFace(), getDisplayScale());
     }
 
     /*
@@ -1064,16 +887,5 @@ public final class OrigamiDisplayEntity
 
 
         return true;
-    }
-
-
-    private static boolean isHorizontalWallFace(
-            Direction direction
-    ) {
-
-        return direction == Direction.NORTH
-                || direction == Direction.SOUTH
-                || direction == Direction.EAST
-                || direction == Direction.WEST;
     }
 }

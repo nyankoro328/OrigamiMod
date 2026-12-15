@@ -14,6 +14,8 @@ import net.minecraft.client.resources.language.I18n;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.Arrays;
+import java.util.BitSet;
+import static com.nyankoro.origamimod.client.DrawingAction.*;
 import java.util.Locale;
 
 final class OrigamiDrawingScreen extends Screen {
@@ -27,7 +29,15 @@ final class OrigamiDrawingScreen extends Screen {
     private final DrawingGrid grid = new DrawingGrid();
     private final DrawingDocument document;
     private final AngleBisector angle = new AngleBisector();
-    private boolean angleMode;
+    private DrawingAction tool = LINE;
+    private boolean rightDrag;
+    private int canvasRight, canvasBottom;
+    private OrigamiVertex anchor;
+    private boolean rayPress;
+    private AngleBisector.Segment source;
+    private BitSet single;
+
+    private final java.util.Map<DrawingAction, Button> actions = new java.util.EnumMap<>(DrawingAction.class);
     private Fold selected = Fold.MOUNTAIN;
     private boolean visible = true;
     private boolean valid = true;
@@ -55,48 +65,62 @@ final class OrigamiDrawingScreen extends Screen {
 
     @Override
     protected void init() {
-        camera.resize(CANVAS_LEFT, width, height);
+        canvasRight = width;
+        canvasBottom = height - 43;
+        camera.resize(CANVAS_LEFT, canvasRight, canvasBottom);
         panning = false;
         erase = null;
-        input = addRenderableWidget(new EditBox(font, LEFT + 40, 30, PANEL - 40, 20,
+        actions.clear();
+        int pitch = Math.min(24, (height - 12) / 11);
+        int h = pitch - 3;
+        DrawingAction[] buttons = {MOUNTAIN, VALLEY, LINE, BISECT, PERP, MIRROR,
+                SELECT, DESELECT, ALL, NONE, COPY, DELETE, FLIP, PARALLEL, REFLECT, TRACE};
+        for (int i = 0; i < buttons.length; i++) {
+            action(buttons[i], LEFT + i % 2 * 52, 6 + i / 2 * pitch, 48, h);
+        }
+
+
+        int gridY = height - 6 - 3 * pitch;
+        input = addRenderableWidget(new EditBox(font, LEFT + 40, gridY, PANEL - 40, h,
                 Component.translatable("gui.origamimod.drawing.divisions")));
         input.setMaxLength(4);
         input.setCentered(true);
         halve = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.half"),
                         button -> input.setValue(Integer.toString(grid.divisions() / 2)))
-                .pos(LEFT, 54).size(48, 20).build());
+                .pos(LEFT, gridY + pitch).size(48, h).build());
         twice = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.double"),
                         button -> input.setValue(Integer.toString(grid.divisions() * 2)))
-                .pos(LEFT + 52, 54).size(48, 20).build());
+                .pos(LEFT + 52, gridY + pitch).size(48, h).build());
         input.setResponder(this::updateGrid);
         input.setValue(Integer.toString(grid.divisions()));
-
-        addRenderableWidget(Button.builder(visibilityLabel(), button -> {
+        actions.put(GRID, addRenderableWidget(Button.builder(visibilityLabel(), button -> {
             visible = !visible;
             button.setMessage(visibilityLabel());
-        }).pos(LEFT, 78).size(PANEL, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.mountain"), button -> selected = Fold.MOUNTAIN)
-                .pos(LEFT, 102).size(48, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.valley"), button -> selected = Fold.VALLEY)
-                .pos(LEFT + 52, 102).size(48, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.line"), button -> switchTool(false))
-                .pos(LEFT, 126).size(38, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.bisect"), button -> switchTool(true))
-                .pos(LEFT + 42, 126).size(58, 20).build());
+        }).pos(LEFT, gridY + 2 * pitch).size(PANEL, h).build()));
+
+        int center = (CANVAS_LEFT + width) / 2;
+        int gap = width < 340 ? 2 : 4;
+        int start = center - (192 + 3 * gap) / 2;
         trial = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.fold.trial"), button -> {
             byte[] data = document.toCp();
             String name = savedName != null ? savedName : getTitle().getString() + ".cp";
             minecraft.gui.setScreen(new DrawingFoldScreen(this, name, data));
-        }).pos(LEFT, height - 54).size(54, 20).build());
+        }).pos(start, height - 25).size(54, 20).build());
         trial.active = !document.isEmpty();
-        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.save"), button -> {
+        actions.put(TRIAL, trial);
+        actions.put(SAVE, addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.save"), button -> {
             String name = trialName != null ? trialName : savedName == null ? "" : savedName.substring(0, savedName.length() - 3);
             minecraft.gui.setScreen(new DrawingSaveScreen(this, name, document.toCp()));
-        }).pos(LEFT + 58, height - 54).size(42, 20).build());
+        }).pos(start + 54 + gap, height - 25).size(42, 20).build()));
         addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.reset"), button -> camera.reset())
-                .pos(LEFT, height - 30).size(62, 20).build());
+                .pos(start + 96 + 2 * gap, height - 25).size(62, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.back"), button -> onClose())
-                .pos(LEFT + 66, height - 30).size(34, 20).build());
+                .pos(start + 158 + 3 * gap, height - 25).size(34, 20).build());
+        actions.forEach((action, button) -> {
+            if (action.binding != null && !action.binding.isUnbound()) {
+                button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(action.binding.getTranslatedKeyMessage()));
+            }
+        });
     }
 
     String trialName(String fallbackFileName) {
@@ -126,10 +150,52 @@ final class OrigamiDrawingScreen extends Screen {
         trial.active = !document.isEmpty();
     }
 
-    private void switchTool(boolean bisect) {
-        angleMode = bisect;
+    private boolean inCanvas(double x, double y) {
+        return x >= CANVAS_LEFT && x < canvasRight && y >= 0 && y < canvasBottom;
+    }
+
+    private void action(DrawingAction action, int x, int y, int w, int h) {
+        actions.put(action, addRenderableWidget(Button.builder(action.label(), b -> runAction(action))
+                .pos(x, y).size(w, h).build()));
+    }
+
+    private void cancelAction() {
+        erase = null;
         angle.clear();
+        rayPress = false;
+        anchor = null;
+        source = null;
+        single = null;
         document.cancel();
+    }
+
+    private boolean rayTool() {
+        return tool == PARALLEL || tool == REFLECT || tool == TRACE;
+    }
+
+    private void finishRay(OrigamiVertex end, Fold fold) {
+        var rays = new DrawingRays(document);
+        document.addStrokes(switch (tool) {
+            case PARALLEL -> rays.parallel(anchor, end, fold, grid.divisions());
+            case REFLECT -> rays.reflect(anchor, end);
+            case TRACE -> rays.trace(anchor, end, fold);
+            default -> throw new IllegalStateException();
+        });
+        cancelAction();
+    }
+
+    private void runAction(DrawingAction action) {
+        if (action == MOUNTAIN || action == VALLEY) {
+            selected = action == MOUNTAIN ? Fold.MOUNTAIN : Fold.VALLEY;
+            return;
+        }
+        cancelAction();
+        switch (action) {
+            case ALL -> document.selectAll();
+            case NONE -> document.selection.clear();
+            case DELETE -> document.erase(document.selection);
+            default -> tool = action;
+        }
     }
 
     private void updateGrid(String text) {
@@ -145,7 +211,7 @@ final class OrigamiDrawingScreen extends Screen {
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
         if (erase != null) return true;
-        if (x >= CANVAS_LEFT && scrollY != 0) {
+        if (inCanvas(x, y) && scrollY != 0) {
             camera.zoomAt(x, y, scrollY);
             return true;
         }
@@ -157,10 +223,8 @@ final class OrigamiDrawingScreen extends Screen {
         if (!input.isFocused() && event.hasControlDown()
                 && (event.key() == GLFW.GLFW_KEY_Z || event.key() == GLFW.GLFW_KEY_Y)) {
             // 未確定の操作中はその操作だけを解除し、直前の確定済みの線を保つ。
-            if (erase != null || document.start() != null || angle.active()) {
-                erase = null;
-                angle.clear();
-                document.cancel();
+            if (erase != null || document.start() != null || angle.active() || anchor != null || source != null) {
+                cancelAction();
             } else if (event.key() == GLFW.GLFW_KEY_Z) {
                 document.undo();
             } else {
@@ -168,44 +232,103 @@ final class OrigamiDrawingScreen extends Screen {
             }
             return true;
         }
-        if (event.isEscape() && erase != null) {
-            erase = null;
-            return true;
+        if (event.isEscape()) {
+            if (erase != null || document.start() != null || angle.active() || anchor != null || source != null) {
+                cancelAction();
+                return true;
+            }
+            if (!document.selection.isEmpty()) {
+                document.selection.clear();
+                return true;
+            }
         }
-        if (event.isEscape() && (document.start() != null || angle.active())) {
-            angle.clear();
-            document.cancel();
-            return true;
+        if (!input.isFocused() && !event.isEscape()) {
+            for (var action : DrawingAction.values()) {
+                if (action.binding != null && !action.binding.isUnbound()
+                        && (!event.hasControlDown() || action.binding.getKeyModifier() == net.neoforged.neoforge.client.settings.KeyModifier.CONTROL)
+                        && action.binding.matches(event) && action.binding.isConflictContextAndModifierActive()) {
+                    var button = actions.get(action);
+                    if (button.active) button.onPress(event);
+                    return true;
+                }
+            }
         }
         return super.keyPressed(event);
     }
 
     private DrawingSnap.Target targetAt(double x, double y) {
-        if (panning || erase != null || x < CANVAS_LEFT || angle.needsLine()) return null;
+        if (panning || erase != null || !inCanvas(x, y) || angle.needsLine()) return null;
+        if (tool == MIRROR || tool == SELECT || tool == DESELECT || tool == FLIP || tool == PERP && anchor != null) return null;
         return DrawingSnap.nearest(x, y, camera, grid, visible, document.vertices());
     }
 
     private AngleBisector.Segment lineAt(double x, double y, DrawingSnap.Target point) {
-        if (!angleMode || angle.needsPoint() || panning || erase != null
-                || x < CANVAS_LEFT) return null;
+        if (!(tool == BISECT && !angle.needsPoint() || tool == MIRROR || tool == PERP && anchor != null) || panning || erase != null
+                || !inCanvas(x, y)) return null;
         return AngleBisector.nearest(document.segments(), camera, x, y, point);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (erase != null) return true;
-        if (!panning && event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && event.x() >= CANVAS_LEFT) {
+        if (!panning && inCanvas(event.x(), event.y())) {
+            for (var action : DrawingAction.values()) {
+                if (action.binding != null && action.binding.matchesMouse(event)
+                        && action.binding.isConflictContextAndModifierActive()) {
+                    clearFocus();
+                    var button = actions.get(action);
+                    if (button.active) button.onPress(event);
+                    return true;
+                }
+            }
+        }
+        if (!panning && event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && inCanvas(event.x(), event.y())) {
             clearFocus();
-            document.cancel();
-            angle.clear();
+            cancelAction();
+            rightDrag = true;
             erase = new DrawingErase(event.x(), event.y());
             return true;
         }
-        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && event.x() >= CANVAS_LEFT) {
+        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && inCanvas(event.x(), event.y())) {
             clearFocus();
             var target = targetAt(event.x(), event.y());
             Fold fold = selected.effective(event.hasControlDown());
-            if (angleMode && !panning) {
+            if (panning) return true;
+            if (rayTool()) {
+                if (anchor == null && target != null) {
+                    anchor = target.point();
+                    rayPress = true;
+                } else if (anchor != null && target != null) {
+                    finishRay(target.point(), fold);
+                }
+            } else if (tool == SELECT || tool == DESELECT || tool == FLIP) {
+                rightDrag = false;
+                erase = new DrawingErase(event.x(), event.y());
+            } else if (tool == PERP || tool == COPY) {
+                if (anchor == null) {
+                    if (target != null && (tool != COPY || !document.selection.isEmpty())) anchor = target.point();
+                } else {
+                    if (tool == PERP) {
+                        var line = lineAt(event.x(), event.y(), null);
+                        var result = line == null ? null : DrawingTransform.perpendicular(anchor, line);
+                        if (result != null) document.addFold(result.a(), result.b(), fold);
+                    } else if (target != null && !target.point().equals(anchor)) {
+                        document.mirror(document.selection, new AngleBisector.Segment(anchor, target.point()));
+                    }
+                    anchor = null;
+                }
+            } else if (tool == MIRROR) {
+                var line = lineAt(event.x(), event.y(), null);
+                if (source == null) {
+                    single = new DrawingErase(event.x(), event.y()).targets(document, camera, event.x(), event.y());
+                    for (var l : document.lines()) {
+                        if (single.get(l.index())) source = new AngleBisector.Segment(l.a(), l.b());
+                    }
+                } else {
+                    if (line != null) document.mirror(single, line);
+                    cancelAction();
+                }
+            } else if (tool == BISECT) {
                 var line = lineAt(event.x(), event.y(), target);
                 var result = angle.select(line == null && target != null ? target.point() : null, line);
                 if (result != null) document.addFold(result.a(), result.b(), fold);
@@ -214,7 +337,7 @@ final class OrigamiDrawingScreen extends Screen {
             }
             return true;
         }
-        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && event.x() >= CANVAS_LEFT) {
+        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && inCanvas(event.x(), event.y())) {
             panning = true;
             return true;
         }
@@ -233,8 +356,20 @@ final class OrigamiDrawingScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (erase != null && event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-            document.erase(erase.targets(document, camera, Math.max(CANVAS_LEFT, event.x()), event.y()));
+        if (rayPress && event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            rayPress = false;
+            var target = targetAt(event.x(), event.y());
+            if (target != null && !target.point().equals(anchor)) {
+                finishRay(target.point(), selected.effective(event.hasControlDown()));
+            }
+            return true;
+        }
+        if (erase != null && event.button() == (rightDrag ? GLFW.GLFW_MOUSE_BUTTON_RIGHT : GLFW.GLFW_MOUSE_BUTTON_LEFT)) {
+            var hits = erase.targets(document, camera, Math.clamp(event.x(), CANVAS_LEFT, canvasRight), Math.clamp(event.y(), 0, canvasBottom));
+            if (rightDrag) document.erase(hits);
+            else if (tool == SELECT) document.selection.or(hits);
+            else if (tool == DESELECT) document.selection.andNot(hits);
+            else document.flip(hits);
             erase = null;
             return true;
         }
@@ -266,31 +401,44 @@ final class OrigamiDrawingScreen extends Screen {
         int y = camera.top();
         int step = grid.displayStep(size);
 
-        graphics.text(font, title, LEFT, 12, 0xFFFFFFFF);
-        String zoom = camera.percent() + "%";
-        graphics.text(font, zoom, CANVAS_LEFT - font.width(zoom), 12, 0xFFCCCCCC);
-        graphics.text(font, I18n.get("gui.origamimod.drawing.grid"), LEFT, 36, 0xFFCCCCCC);
-        Fold fold = selected.effective(minecraft.hasControlDown());
-        int activeX = fold == Fold.MOUNTAIN ? LEFT : LEFT + 52;
-        graphics.fill(activeX, 122, activeX + 48, 124, fold.color);
-        graphics.fill(angleMode ? LEFT + 42 : LEFT, 146, angleMode ? CANVAS_LEFT : LEFT + 38, 148, 0xFF38E3DD);
-        if (erase != null) {
-            graphics.text(font, I18n.get("gui.origamimod.drawing.erase"), LEFT, 151, 0xFFFFBB66);
-        } else if (!valid) {
-            graphics.text(font, I18n.get("gui.origamimod.drawing.range", DrawingGrid.MAX), LEFT, 151, 0xFFFF8888);
-        } else if (angleMode) {
-            graphics.text(font, Component.translatable(angle.hint()), LEFT, 151, 0xFFFFFFFF);
-        } else if (visible && step > 1) {
-            graphics.text(font, I18n.get("gui.origamimod.drawing.step", step), LEFT, 151, 0xFFCCCCCC);
-        } else {
-            graphics.text(font, document.start() == null ? I18n.get("gui.origamimod.drawing.start") : I18n.get("gui.origamimod.drawing.end"), LEFT, 151, 0xFFFFFFFF);
-        }
 
+        int infoY = canvasBottom + 5;
+        String zoom = camera.percent() + "%";
+        graphics.text(font, zoom, width - 6 - font.width(zoom), infoY, 0xFFCCCCCC);
+        graphics.text(font, I18n.get("gui.origamimod.drawing.grid"), LEFT, input.getY() + (input.getHeight() - 9) / 2, 0xFFCCCCCC);
+        Fold fold = selected.effective(minecraft.hasControlDown());
+        var chosen = actions.get(fold == Fold.MOUNTAIN ? MOUNTAIN : VALLEY);
+        int underline = chosen.getY() + chosen.getHeight();
+        graphics.fill(chosen.getX(), underline, chosen.getX() + 48, underline + 2, fold.color);
+        var active = actions.get(tool);
+        if (active != null) graphics.fill(active.getX(), active.getY() + active.getHeight(), active.getX() + active.getWidth(), active.getY() + active.getHeight() + 2, 0xFF38E3DD);
+        String hint;
+        if (erase != null && rightDrag) hint = I18n.get("gui.origamimod.drawing.erase");
+        else if (!valid) hint = I18n.get("gui.origamimod.drawing.range", DrawingGrid.MAX);
+        else if (rayTool()) hint = I18n.get(tool == REFLECT
+                ? (anchor == null ? "gui.origamimod.drawing.axis_a" : "gui.origamimod.drawing.axis_b")
+                : (anchor == null ? "gui.origamimod.drawing.start" : "gui.origamimod.drawing.end"));
+        else if (tool == BISECT) hint = I18n.get(angle.hint());
+        else if (tool == PERP) hint = I18n.get(anchor == null ? "gui.origamimod.drawing.perp_start" : "gui.origamimod.drawing.perp_end");
+        else if (tool == MIRROR) hint = I18n.get(source == null ? "gui.origamimod.drawing.source" : "gui.origamimod.drawing.axis");
+        else if (tool == COPY) hint = I18n.get(document.selection.isEmpty() ? "gui.origamimod.drawing.empty" :
+                anchor == null ? "gui.origamimod.drawing.axis_a" : "gui.origamimod.drawing.axis_b");
+        else if (tool != LINE || !document.selection.isEmpty()) hint = tool.label().getString() + " (" + document.selection.cardinality() + ")";
+        else if (visible && step > 1) hint = I18n.get("gui.origamimod.drawing.step", step);
+        else hint = I18n.get(document.start() == null ? "gui.origamimod.drawing.start" : "gui.origamimod.drawing.end");
         int count = document.markers().size();
         String status = !document.checked() ? I18n.get("gui.origamimod.drawing.interrupted") : I18n.get("gui.origamimod.drawing.conflicts", count);
         int statusColor = !document.checked() ? 0xFFFFCC68 : count == 0 ? 0xFF89EF9D : 0xFFFF9885;
-        graphics.text(font, status, LEFT, 167, statusColor);
-        if (mouseX >= LEFT && mouseX < CANVAS_LEFT && mouseY >= 165 && mouseY < 179) {
+        int infoX = CANVAS_LEFT + 5;
+        int statusX = width - 14 - font.width(zoom) - font.width(status);
+        int room = statusX - infoX - 5;
+        String instruction = font.width(hint) <= room ? hint : font.plainSubstrByWidth(hint, room - font.width("…")) + "…";
+        graphics.text(font, instruction, infoX, infoY, 0xFFFFFFFF);
+        graphics.text(font, status, statusX, infoY, statusColor);
+        if (mouseX >= infoX && mouseX < statusX && mouseY >= canvasBottom && mouseY < infoY + 11 && !instruction.equals(hint)) {
+            graphics.setTooltipForNextFrame(Component.literal(hint), mouseX, mouseY);
+        }
+        if (mouseX >= statusX && mouseX < statusX + font.width(status) && mouseY >= canvasBottom && mouseY < infoY + 11) {
             graphics.setTooltipForNextFrame(Component.translatable("gui.origamimod.drawing.check_hint"),
                     mouseX, mouseY);
         }
@@ -301,28 +449,59 @@ final class OrigamiDrawingScreen extends Screen {
         DrawingSnap.Target target = targetAt(cursorX, cursorY);
         var hover = lineAt(cursorX, cursorY, target);
         if (hover != null) target = null;
-        if (target != null && height >= 260) {
-            graphics.text(font, String.format(Locale.ROOT, "X: %.2f", target.point().x()), LEFT, 183, 0xFFFFFFFF);
-            graphics.text(font, String.format(Locale.ROOT, "Y: %.2f", target.point().y()), LEFT, 194, 0xFFFFFFFF);
-            if (height >= 272) {
-                graphics.text(font, target.vertex() ? I18n.get("gui.origamimod.drawing.vertex") : I18n.get("gui.origamimod.drawing.grid_point"), LEFT, 205, 0xFFFFFFFF);
-            }
+        if (target != null) {
+            String point = I18n.get(target.vertex() ? "gui.origamimod.drawing.vertex" : "gui.origamimod.drawing.grid_point");
+            String coords = String.format(Locale.ROOT, "X %.2f  Y %.2f", target.point().x(), target.point().y());
+            int free = room - font.width(hint) - 12;
+            if (font.width(point + "  " + coords) <= free) coords = point + "  " + coords;
+            if (font.width(coords) <= free) graphics.text(font, coords, statusX - 10 - font.width(coords), infoY, 0xFFCCCCCC);
         }
 
-        graphics.enableScissor(CANVAS_LEFT, 0, width, height);
+        graphics.enableScissor(CANVAS_LEFT, 0, canvasRight, canvasBottom);
         graphics.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xFF161616);
         graphics.fill(x, y, x + size, y + size, 0xFFFFFFFF);
         if (visible) {
             drawGrid(graphics, x, y, size, step);
         }
-        double endX = Math.max(CANVAS_LEFT, cursorX);
-        var hits = erase == null ? null : erase.targets(document, camera, endX, cursorY);
+        double endX = Math.clamp(cursorX, CANVAS_LEFT, canvasRight);
+        double endY = Math.clamp(cursorY, 0, canvasBottom);
+        var hits = erase == null ? null : erase.targets(document, camera, endX, endY);
         for (var line : document.lines()) {
             boolean deleting = hits != null && hits.get(line.index());
-            drawLine(graphics, line.a(), line.b(), deleting ? 0xFFFF8800 : line.fold().color);
+            drawLine(graphics, line.a(), line.b(), deleting ? 0xFFFF8800 : document.selection.get(line.index()) ? 0xFF00AC48 : line.fold().color);
         }
         drawViolations(graphics, cursorX, cursorY);
-        if (angleMode) {
+        if (rayTool() && anchor != null && inCanvas(cursorX, cursorY)) {
+            var end = target == null ? DrawingSnap.paper(cursorX, cursorY, camera) : target.point();
+            drawLine(graphics, anchor, end, 0xFFBB00CC);
+        }
+        if (tool == MIRROR || tool == PERP || tool == COPY) {
+            if (source != null) drawLine(graphics, source.a(), source.b(), 0xFF00AC48);
+            if (hover != null) drawLine(graphics, hover.a(), hover.b(), 0xFF00AC48);
+            if (source != null && hover != null) {
+                var reflected = DrawingTransform.mirror(source, hover);
+                if (reflected != null) drawLine(graphics, reflected.a(), reflected.b(), 0xFFAA44DD);
+            }
+            if (anchor != null) {
+                int px = (int) Math.round(DrawingSnap.screen(anchor.x(), x, size));
+                int py = (int) Math.round(DrawingSnap.screen(anchor.y(), y, size));
+                graphics.fill(px - 2, py - 2, px + 2, py + 2, 0xFFBB00CC);
+                if (tool == COPY && target != null) {
+                    drawLine(graphics, anchor, target.point(), 0xFFBB00CC);
+                    var axis = new AngleBisector.Segment(anchor, target.point());
+                    for (var l : document.lines()) {
+                        if (!document.selection.get(l.index())) continue;
+                        var reflected = DrawingTransform.mirror(new AngleBisector.Segment(l.a(), l.b()), axis);
+                        if (reflected != null) drawLine(graphics, reflected.a(), reflected.b(), 0xFFAA44DD);
+                    }
+                }
+                if (tool == PERP && hover != null) {
+                    var foot = DrawingTransform.perpendicular(anchor, hover);
+                    if (foot != null) drawLine(graphics, anchor, foot.b(), fold.color);
+                }
+            }
+        }
+        if (tool == BISECT) {
             for (var side : angle.sides()) {
                 drawLine(graphics, side.a(), side.b(), 0xFF00A347);
             }
@@ -337,17 +516,17 @@ final class OrigamiDrawingScreen extends Screen {
                 graphics.fill(px - 2, py - 2, px + 2, py + 2, 0xFFFF3030);
             }
         }
-        if (erase != null && erase.isBox(endX, cursorY)) {
+        if (erase != null && erase.isBox(endX, endY)) {
             int left = (int) Math.floor(Math.min(erase.x(), endX));
-            int top = (int) Math.floor(Math.min(erase.y(), cursorY));
+            int top = (int) Math.floor(Math.min(erase.y(), endY));
             int right = (int) Math.ceil(Math.max(erase.x(), endX));
-            int bottom = (int) Math.ceil(Math.max(erase.y(), cursorY));
+            int bottom = (int) Math.ceil(Math.max(erase.y(), endY));
             graphics.fill(left, top, right, bottom, 0x30FF9900);
             graphics.outline(left, top, Math.max(1, right - left), Math.max(1, bottom - top), 0xFFFF8800);
         }
         if (document.start() != null) {
             var start = document.start();
-            if (!panning && cursorX >= CANVAS_LEFT) {
+            if (!panning && inCanvas(cursorX, cursorY)) {
                 OrigamiVertex end = target != null ? target.point() : DrawingSnap.paper(cursorX, cursorY, camera);
                 drawLine(graphics, start, end, fold.color);
             }
@@ -378,7 +557,7 @@ final class OrigamiDrawingScreen extends Screen {
         for (var marker : document.markers()) {
             double x = DrawingSnap.screen(marker.x(), camera.left(), camera.size());
             double y = DrawingSnap.screen(marker.y(), camera.top(), camera.size());
-            if (x < CANVAS_LEFT - 8 || x > width + 8 || y < -8 || y > height + 8) continue;
+            if (x < CANVAS_LEFT - 8 || x > canvasRight + 8 || y < -8 || y > canvasBottom + 8) continue;
             pose.pushMatrix();
             pose.translate((float) x, (float) y);
             pose.scale(0.5f);
@@ -392,7 +571,7 @@ final class OrigamiDrawingScreen extends Screen {
                 hovered = marker;
             }
         }
-        if (hovered != null && mouseX >= CANVAS_LEFT && erase == null && !panning
+        if (hovered != null && inCanvas(mouseX, mouseY) && erase == null && !panning
                 && document.start() == null && !angle.active()) {
             graphics.setTooltipForNextFrame(Component.translatable(hovered.reason()), (int) mouseX, (int) mouseY);
         }

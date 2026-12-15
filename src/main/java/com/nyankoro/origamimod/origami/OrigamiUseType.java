@@ -3,7 +3,7 @@ package com.nyankoro.origamimod.origami;
 import net.minecraft.world.entity.EquipmentSlot;
 public enum OrigamiUseType {
 
-    WALL("壁掛け"),
+    WALL("設置"),
 
     HEAD("頭"),
     CHEST("胴"),

@@ -15,6 +15,7 @@ import com.nyankoro.origamimod.OrigamiMod;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import com.nyankoro.origamimod.entity.DisplayPlacement;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.context.UseOnContext;
@@ -37,8 +38,6 @@ import com.nyankoro.origamimod.server.OrigamiVisualAssetStore;
 public final class OrigamiItem
         extends Item {
 
-    private static final double WALL_RENDER_OFFSET =
-            0.04;
 
     public OrigamiItem(
             Properties properties
@@ -173,15 +172,7 @@ public final class OrigamiItem
     }
 
     /*
-     * 折り紙アイテムをブロック面に使用したときの処理。
-     *
-     * 現段階では壁掛けそのものは生成しない。
-     *
-     * NORTH / SOUTH / EAST / WEST:
-     *   壁掛け候補として受け付ける。
-     *
-     * UP / DOWN:
-     *   床・天井なので拒否する。
+     * クリックしたブロック面に設置する。
      */
     @Override
     public InteractionResult useOn(
@@ -203,41 +194,7 @@ public final class OrigamiItem
                 context.getClickLocation();
 
 
-        /*
-         * 床と天井には設置できない。
-         */
-        if (clickedFace == Direction.UP
-                || clickedFace == Direction.DOWN) {
-
-            if (context.getPlayer()
-                    instanceof ServerPlayer player) {
-
-                player.sendSystemMessage(
-                        Component.literal(
-                                "折り紙は壁面にのみ設置できます"
-                        )
-                );
-            }
-
-            return InteractionResult.FAIL;
-        }
-
-
-        /*
-         * ここが必要。
-         */
-        Vec3 placementPosition =
-                calculateWallPosition(
-                        clickLocation,
-                        clickedFace
-                );
-
-
-        float wallYaw =
-                calculateWallYaw(
-                        clickedFace
-                );
-
+        Vec3 placementPosition = DisplayPlacement.center(clickLocation, clickedFace);
 
         /*
          * Server側でEntity生成。
@@ -274,7 +231,7 @@ public final class OrigamiItem
 
                 player.sendSystemMessage(
                         Component.literal(
-                                "この折り紙は壁掛け用途ではありません"
+                                "この折り紙は設置用途ではありません"
                         )
                 );
 
@@ -316,7 +273,7 @@ public final class OrigamiItem
                     data.visualAssetId(),
                     clickedFace,
                     data.backSideOutward(),
-                    data.angle(),
+                    DisplayPlacement.angle(clickedFace, player.getDirection(), data.angle()),
                     stack
             );
 
@@ -366,7 +323,7 @@ public final class OrigamiItem
                     clickedPos,
                     clickedFace,
                     placementPosition,
-                    wallYaw
+                    displayEntity.getYRot()
             );
 
 
@@ -376,7 +333,7 @@ public final class OrigamiItem
                                     Locale.ROOT,
                                     "折り紙Entityを設置しました / %s / yaw=%.0f",
                                     clickedFace,
-                                    wallYaw
+                                    displayEntity.getYRot()
                             )
                     )
             );
@@ -384,77 +341,5 @@ public final class OrigamiItem
 
 
         return InteractionResult.SUCCESS;
-    }
-
-    /*
-     * クリック位置から、
-     * 壁より少し外側の表示予定位置を求める。
-     */
-    private static Vec3 calculateWallPosition(
-            Vec3 clickLocation,
-            Direction face
-    ) {
-
-        return switch (face) {
-
-            case NORTH ->
-                    clickLocation.add(
-                            0.0,
-                            0.0,
-                            -WALL_RENDER_OFFSET
-                    );
-
-            case SOUTH ->
-                    clickLocation.add(
-                            0.0,
-                            0.0,
-                            WALL_RENDER_OFFSET
-                    );
-
-            case EAST ->
-                    clickLocation.add(
-                            WALL_RENDER_OFFSET,
-                            0.0,
-                            0.0
-                    );
-
-            case WEST ->
-                    clickLocation.add(
-                            -WALL_RENDER_OFFSET,
-                            0.0,
-                            0.0
-                    );
-
-            default ->
-                    clickLocation;
-        };
-    }
-
-
-    /*
-     * Minecraftの水平向きを
-     * 0～360度のyawとして表す。
-     */
-    private static float calculateWallYaw(
-            Direction face
-    ) {
-
-        return switch (face) {
-
-            case SOUTH ->
-                    0.0F;
-
-            case WEST ->
-                    90.0F;
-
-            case NORTH ->
-                    180.0F;
-
-            case EAST ->
-                    270.0F;
-
-            default ->
-                    0.0F;
-        };
     }
 }

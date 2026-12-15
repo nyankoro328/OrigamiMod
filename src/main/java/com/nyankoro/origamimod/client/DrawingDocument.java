@@ -44,6 +44,7 @@ final class DrawingDocument {
     private final List<AngleBisector.Segment> segments = new ArrayList<>();
     private final Set<OrigamiVertex> vertices = new LinkedHashSet<>(DrawingSnap.CORNERS);
     private final List<FoldabilityMarker> markers = new ArrayList<>();
+    final BitSet selection = new BitSet();
     private boolean checked;
     private OrigamiVertex start;
 
@@ -161,6 +162,62 @@ final class DrawingDocument {
         refreshGeometry();
     }
 
+    void addStrokes(List<DrawingRays.Stroke> strokes) {
+        if (strokes.isEmpty()) return;
+        beginEdit();
+        int previous = pattern.getTotal();
+        for (var stroke : strokes) {
+            pattern.addLine(stroke.a().x(), stroke.a().y(), stroke.b().x(), stroke.b().y(),
+                    stroke.fold() == Fold.MOUNTAIN ? LineColor.RED_1 : LineColor.BLUE_2);
+        }
+        pattern.divideLineSegmentWithNewLines(previous, pattern.getTotal());
+        refreshGeometry();
+    }
+
+    void selectAll() {
+        for (var line : lines) selection.set(line.index);
+    }
+
+    void flip(BitSet targets) {
+        boolean changed = false;
+        for (var line : lines) {
+            if (!targets.get(line.index) || line.fold == Fold.FLAT) continue;
+            if (!changed) beginEdit();
+            changed = true;
+            pattern.setColor(line.index, line.fold == Fold.MOUNTAIN ? LineColor.BLUE_2 : LineColor.RED_1);
+        }
+        if (changed) {
+            var keep = (BitSet) selection.clone();
+            refreshGeometry();
+            selection.or(keep);
+        }
+    }
+
+    void mirror(BitSet targets, AngleBisector.Segment axis) {
+        int previous = pattern.getTotal();
+        for (var line : lines) {
+            if (!targets.get(line.index)) continue;
+            var reflected = DrawingTransform.mirror(new AngleBisector.Segment(line.a, line.b), axis);
+            if (reflected == null || overlaps(reflected)) continue;
+            if (pattern.getTotal() == previous) beginEdit();
+            var a = reflected.a();
+            var b = reflected.b();
+            pattern.addLine(a.x(), a.y(), b.x(), b.y(), pattern.get(line.index).getColor());
+        }
+        if (pattern.getTotal() > previous) {
+            pattern.divideLineSegmentWithNewLines(previous, pattern.getTotal());
+            refreshGeometry();
+        }
+    }
+
+    // 軸上の線や既存の線を二重に追加しない。
+    private boolean overlaps(AngleBisector.Segment s) {
+        for (var l : lines) {
+            if (s.other(l.a) != null && s.other(l.b) != null) return true;
+        }
+        return false;
+    }
+
     void erase(BitSet targets) {
         if (targets.isEmpty()) return;
         beginEdit();
@@ -172,6 +229,7 @@ final class DrawingDocument {
     }
 
     private void refreshGeometry() {
+        selection.clear();
         lines.clear();
         segments.clear();
         vertices.clear();

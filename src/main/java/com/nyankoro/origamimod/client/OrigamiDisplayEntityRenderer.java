@@ -1,6 +1,8 @@
 package com.nyankoro.origamimod.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import com.nyankoro.origamimod.entity.DisplayPlacement;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import com.nyankoro.origamimod.entity.OrigamiDisplayEntity;
@@ -38,13 +40,7 @@ public final class OrigamiDisplayEntityRenderer
         OrigamiDisplayEntityRenderer.RenderState
         > {
 
-    /*
-     * 現在の初期表示幅。
-     *
-     * 後でEntityごとのscaleへ変更する。
-     */
-    private static final float DEFAULT_WIDTH =
-            1.5F;
+
 
 
     public OrigamiDisplayEntityRenderer(
@@ -251,19 +247,10 @@ public final class OrigamiDisplayEntityRenderer
         }
 
 
-        /*
-         * 壁の外側方向 =
-         * 折り紙の表面Normal。
-         */
-        Vec3 frontNormal =
-                new Vec3(
-                        state.wallFace
-                                .getStepX(),
-                        0.0,
-                        state.wallFace
-                                .getStepZ()
-                );
-
+        Vec3 surfaceNormal = new Vec3(state.wallFace.getStepX(), state.wallFace.getStepY(), state.wallFace.getStepZ());
+        // 水平面は南向きの板をX軸で倒す。表裏の判定だけはワールド座標で行う。
+        boolean horizontal = state.wallFace.getStepY() != 0;
+        Vec3 frontNormal = horizontal ? new Vec3(0, 0, 1) : surfaceNormal;
 
         /*
          * Entity位置からCamera方向。
@@ -285,7 +272,7 @@ public final class OrigamiDisplayEntityRenderer
          */
         boolean rearView =
                 toCamera.dot(
-                        frontNormal
+                        surfaceNormal
                 ) < 0.0;
 
 
@@ -332,12 +319,12 @@ public final class OrigamiDisplayEntityRenderer
          * PNGのAspect Ratioを維持する。
          */
         float width =
-                DEFAULT_WIDTH
+                DisplayPlacement.SIZE
                         * state.displayScale;
 
 
         float height =
-                DEFAULT_WIDTH
+                DisplayPlacement.SIZE
                         * state.displayScale
                         * (
                         (float) state.textureHeight
@@ -354,23 +341,10 @@ public final class OrigamiDisplayEntityRenderer
                 height
                         * 0.5F;
 
-        /*
-         * Entityのpositionは当たり判定の底面中央。
-         *
-         * Quadは中心基準で作っているため、
-         * 半分の高さだけ上へ移動して
-         * Entityの当たり判定中央へ合わせる。
-         */
         poseStack.pushPose();
-        /*
-         * クリック位置を画像中央として描画する。
-         *
-         * 現在EntityのHitboxはY方向に
-         * 0～1.5なのでVisualとは少しずれる。
-         *
-         * Hitboxは編集UI実装時に
-         * Visualへ合わせる。
-         */
+        if (horizontal) {
+            poseStack.mulPose(Axis.XP.rotationDegrees(-90F * state.wallFace.getStepY()));
+        }
         submitNodeCollector
                 .submitCustomGeometry(
                         poseStack,
