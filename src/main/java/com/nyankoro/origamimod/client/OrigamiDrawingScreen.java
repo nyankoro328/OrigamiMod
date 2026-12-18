@@ -43,6 +43,9 @@ final class OrigamiDrawingScreen extends Screen {
     private boolean valid = true;
     private EditBox input;
     private EditBox parts;
+    private String degreeText = "45", ratioText = "1:2";
+    private boolean showVertices;
+    private java.util.List<DrawingRays.Stroke> suggestions = java.util.List.of();
     private int divisions = 2;
     private OrigamiVertex reference;
     private final DrawingDraft draft = new DrawingDraft();
@@ -72,23 +75,43 @@ final class OrigamiDrawingScreen extends Screen {
 
     @Override
     protected void init() {
-        canvasRight = width;
+        boolean compact = width < 400;
+        int rightWidth = compact ? 56 : PANEL;
+        canvasRight = width - LEFT - rightWidth;
         canvasBottom = height - 43;
         camera.resize(CANVAS_LEFT, canvasRight, canvasBottom);
         panning = false;
         erase = null;
         actions.clear();
-        int pitch = Math.min(24, (height - 6) / 15);
+        int pitch = Math.min(24, (height - 8) / 12);
         int h = pitch - 2;
         DrawingAction[] buttons = {MOUNTAIN, VALLEY, LINE, BISECT, PERP, MIRROR,
                 SELECT, DESELECT, ALL, NONE, COPY, DELETE, FLIP, PARALLEL, REFLECT, TRACE,
-                EXTEND, THROUGH, MOVE, DUPLICATE, ROTATE, AUX, DIVIDE};
+                EXTEND, THROUGH};
         for (int i = 0; i < buttons.length; i++) {
             action(buttons[i], LEFT + i % 2 * 52, 3 + i / 2 * pitch, 48, h);
         }
 
 
-        parts = addRenderableWidget(new EditBox(font, LEFT + 52, 3 + 11 * pitch, 48, h, DIVIDE.label()));
+        int columns = compact ? 1 : 2;
+        int row = Math.min(24, (canvasBottom - 6) / (compact ? 14 : 8));
+        int cell = compact ? rightWidth : 48;
+        int rh = row - 2;
+        DrawingAction[] rightTools = {MOVE, DUPLICATE, ROTATE, AUX, INSERT, REMOVE_VERTEX};
+        for (int i = 0; i < rightTools.length; i++) {
+            action(rightTools[i], canvasRight + i % columns * 52, 3 + i / columns * row, cell, rh);
+        }
+        int next = 3 + rightTools.length / columns * row;
+        actions.put(VERTICES, addRenderableWidget(Button.builder(vertexLabel(), b -> {
+            showVertices = !showVertices;
+            b.setMessage(vertexLabel());
+        }).pos(canvasRight, next).size(rightWidth,rh).build()));
+        action(SUGGEST, canvasRight, next + row, rightWidth, rh);
+        int divideY = next + 2 * row;
+        int fieldX = compact ? canvasRight : canvasRight + 52;
+        int fieldOffset = compact ? row : 0;
+        action(DIVIDE, canvasRight, divideY, cell, rh);
+        parts = addRenderableWidget(new EditBox(font, fieldX, divideY + fieldOffset, cell, rh, DIVIDE.label()));
         parts.setMaxLength(3);
         parts.setCentered(true);
         parts.setValue(Integer.toString(divisions));
@@ -99,6 +122,9 @@ final class OrigamiDrawingScreen extends Screen {
             actions.get(DIVIDE).active = ok;
             parts.setTextColor(ok ? 0xFFE0E0E0 : 0xFFFF5555);
         });
+        int pairHeight = row + fieldOffset;
+        parameter(RATIO, ratioText, divideY + pairHeight, fieldX, fieldOffset, cell, rh);
+        parameter(ANGLED, degreeText, divideY + 2 * pairHeight, fieldX, fieldOffset, cell, rh);
         int gridY = height - 3 - 3 * pitch;
         input = addRenderableWidget(new EditBox(font, LEFT + 40, gridY, PANEL - 40, h,
                 Component.translatable("gui.origamimod.drawing.divisions")));
@@ -117,9 +143,9 @@ final class OrigamiDrawingScreen extends Screen {
             button.setMessage(visibilityLabel());
         }).pos(LEFT, gridY + 2 * pitch).size(PANEL, h).build()));
 
-        int center = (CANVAS_LEFT + width) / 2;
+        int center = compact ? (CANVAS_LEFT + width) / 2 : width / 2;
         int gap = width < 340 ? 2 : 4;
-        int start = center - (192 + 3 * gap) / 2;
+        int start = Math.max(CANVAS_LEFT + 3, center - (192 + 3 * gap) / 2);
         trial = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.fold.trial"), button -> {
             byte[] data = document.toCp();
             String name = savedName != null ? savedName : getTitle().getString() + ".cp";
@@ -190,7 +216,51 @@ final class OrigamiDrawingScreen extends Screen {
                 .pos(x, y).size(w, h).build()));
     }
 
+    private Component vertexLabel() {
+        return Component.translatable("gui.origamimod.drawing.vertices", showVertices ? "ON" : "OFF");
+    }
+
+    private void parameter(DrawingAction mode, String text, int y, int fieldX, int offset, int cell, int h) {
+        action(mode, canvasRight, y, cell, h);
+        var box = addRenderableWidget(new EditBox(font, fieldX, y + offset, cell, h, mode.label()));
+        box.setMaxLength(20);
+        box.setCentered(true);
+        box.setResponder(value -> {
+            if (mode == RATIO) ratioText = value;
+            else degreeText = value;
+            boolean ok = Double.isFinite(DrawingGuides.value(value, mode == RATIO));
+            actions.get(mode).active = ok;
+            box.setTextColor(ok ? 0xFFE0E0E0 : 0xFFFF5555);
+        });
+        box.setValue(text);
+    }
+
+    private OrigamiVertex splitPoint(AngleBisector.Segment line, double x, double y) {
+        if (!actions.get(tool).active) return null;
+        var point = tool == INSERT ? DrawingSnap.nearest(x,y,camera,grid,visible,document.vertices()) : null;
+        var cursor = point == null ? DrawingSnap.paper(x,y,camera) : point.point();
+        return DrawingGuides.splitPoint(line, cursor, tool == RATIO ? DrawingGuides.value(ratioText,true) : Double.NaN);
+    }
+
+    private DrawingRays.Stroke suggestionAt(double x, double y) {
+        double best = 5;
+        DrawingRays.Stroke closest = null;
+        for (var s : suggestions) {
+            double d = java.awt.geom.Line2D.ptSegDist(
+                    DrawingSnap.screen(s.a().x(),camera.left(),camera.size()),
+                    DrawingSnap.screen(s.a().y(),camera.top(),camera.size()),
+                    DrawingSnap.screen(s.b().x(),camera.left(),camera.size()),
+                    DrawingSnap.screen(s.b().y(),camera.top(),camera.size()), x, y);
+            if (d < best) {
+                best = d;
+                closest = s;
+            }
+        }
+        return closest;
+    }
+
     private void cancelAction() {
+        suggestions = java.util.List.of();
         erase = null;
         angle.clear();
         rayPress = false;
@@ -261,7 +331,7 @@ final class OrigamiDrawingScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (!input.isFocused() && !parts.isFocused() && event.hasControlDown()
+        if (!(getFocused() instanceof EditBox) && event.hasControlDown()
                 && (event.key() == GLFW.GLFW_KEY_Z || event.key() == GLFW.GLFW_KEY_Y)) {
             // 未確定の操作中はその操作だけを解除し、直前の確定済みの線を保つ。
             if (erase != null || document.start() != null || angle.active() || anchor != null || source != null) {
@@ -283,7 +353,7 @@ final class OrigamiDrawingScreen extends Screen {
                 return true;
             }
         }
-        if (!input.isFocused() && !parts.isFocused() && !event.isEscape()) {
+        if (!(getFocused() instanceof EditBox) && !event.isEscape()) {
             for (var action : DrawingAction.values()) {
                 if (action.binding != null && !action.binding.isUnbound()
                         && (!event.hasControlDown() || action.binding.getKeyModifier() == net.neoforged.neoforge.client.settings.KeyModifier.CONTROL)
@@ -299,12 +369,13 @@ final class OrigamiDrawingScreen extends Screen {
 
     private DrawingSnap.Target targetAt(double x, double y) {
         if (panning || erase != null || !inCanvas(x, y) || angle.needsLine()) return null;
-        if (tool == MIRROR || tool == SELECT || tool == DESELECT || tool == FLIP || (tool == PERP || tool == THROUGH) && anchor != null || tool == EXTEND || tool == DIVIDE) return null;
-        return DrawingSnap.nearest(x, y, camera, grid, visible, document.vertices());
+        if (tool == MIRROR || tool == SELECT || tool == DESELECT || tool == FLIP || (tool == PERP || tool == THROUGH) && anchor != null || tool == EXTEND || tool == DIVIDE || tool == INSERT || tool == RATIO) return null;
+        if (anchor != null && (tool == ANGLED || tool == SUGGEST)) return null;
+        return DrawingSnap.nearest(x, y, camera, grid, visible && tool != SUGGEST && tool != REMOVE_VERTEX, document.vertices());
     }
 
     private AngleBisector.Segment lineAt(double x, double y, DrawingSnap.Target point) {
-        if (!(tool == BISECT && !angle.needsPoint() || tool == MIRROR || (tool == PERP || tool == THROUGH) && anchor != null || tool == EXTEND || tool == DIVIDE) || panning || erase != null
+        if (!(tool == BISECT && !angle.needsPoint() || tool == MIRROR || (tool == PERP || tool == THROUGH) && anchor != null || tool == EXTEND || tool == DIVIDE || tool == INSERT || tool == RATIO) || panning || erase != null
                 || !inCanvas(x, y)) return null;
         return AngleBisector.nearest(document.segments(), camera, x, y, point);
     }
@@ -335,7 +406,30 @@ final class OrigamiDrawingScreen extends Screen {
             var target = targetAt(event.x(), event.y());
             Fold fold = selected.effective(event.hasControlDown());
             if (panning) return true;
-            if (tool == DIVIDE) {
+            if (tool == REMOVE_VERTEX) {
+                if (target != null) document.removeVertex(target.point());
+            } else if (tool == INSERT || tool == RATIO) {
+                var line = lineAt(event.x(),event.y(),null);
+                document.split(line, splitPoint(line,event.x(),event.y()));
+            } else if (tool == ANGLED) {
+                if (anchor == null) {
+                    if (target != null) anchor = target.point();
+                } else {
+                    var end = DrawingGuides.angled(document,anchor,DrawingSnap.paper(event.x(),event.y(),camera),
+                            DrawingGuides.value(degreeText,false));
+                    if (end != null) document.addFold(anchor,end,fold);
+                    cancelAction();
+                }
+            } else if (tool == SUGGEST) {
+                var candidate = suggestionAt(event.x(), event.y());
+                if (candidate != null) {
+                    document.addFold(candidate.a(),candidate.b(),candidate.fold());
+                    cancelAction();
+                } else if (target != null) {
+                    anchor = target.point();
+                    suggestions = DrawingGuides.suggest(document,anchor);
+                } else cancelAction();
+            } else if (tool == DIVIDE) {
                 if (actions.get(DIVIDE).active) document.divide(lineAt(event.x(), event.y(), null), divisions);
             } else if (tool == EXTEND || tool == THROUGH) {
                 if (tool == THROUGH && anchor == null) {
@@ -479,6 +573,11 @@ final class OrigamiDrawingScreen extends Screen {
         if (tool == AUX) fold = Fold.FLAT;
         String hint;
         if (draftError) hint = I18n.get("gui.origamimod.drawing.autosave_error");
+        else if (tool == REMOVE_VERTEX) hint = I18n.get("gui.origamimod.drawing.join_hint");
+        else if (tool == SUGGEST) hint = I18n.get("gui.origamimod.drawing." +
+                (anchor == null ? "suggest_hint" : suggestions.isEmpty() ? "suggest_none" : "suggest_pick"));
+        else if (tool == INSERT || tool == ANGLED || tool == RATIO)
+            hint = I18n.get("gui.origamimod.drawing." + tool.name().toLowerCase(Locale.ROOT) + "_hint");
         else if (tool == DIVIDE) hint = I18n.get("gui.origamimod.drawing.divide_hint");
         else if (tool == EXTEND) hint = I18n.get("gui.origamimod.drawing.extend_hint");
         else if (tool == THROUGH) hint = I18n.get("gui.origamimod.drawing." + (anchor == null ? "through_point" : "through_line"));
@@ -542,7 +641,33 @@ final class OrigamiDrawingScreen extends Screen {
             boolean deleting = hits != null && hits.get(line.index());
             drawLine(graphics, line.a(), line.b(), deleting ? 0xFFFF8800 : document.selection.get(line.index()) ? 0xFF00AC48 : line.fold().color);
         }
+        if (showVertices || tool == REMOVE_VERTEX) {
+            for (var v : document.vertices()) {
+                int px = (int)Math.round(DrawingSnap.screen(v.x(),x,size));
+                int py = (int)Math.round(DrawingSnap.screen(v.y(),y,size));
+                graphics.fill(px-1,py-1,px+1,py+1,0xFF31364A);
+            }
+        }
+        if (tool == REMOVE_VERTEX && target != null) {
+            var join = document.joinAt(target.point());
+            if (join != null) drawLine(graphics, join.a(), join.b(), 0xFF00AC48);
+        }
         drawViolations(graphics, cursorX, cursorY);
+        if ((tool == ANGLED || tool == SUGGEST) && anchor != null) {
+            int px = (int)Math.round(DrawingSnap.screen(anchor.x(),x,size));
+            int py = (int)Math.round(DrawingSnap.screen(anchor.y(),y,size));
+            graphics.fill(px-2,py-2,px+2,py+2,0xFFAA00CC);
+        }
+        if (tool == SUGGEST && anchor != null) {
+            var highlighted = suggestionAt(cursorX,cursorY);
+            for (var s : suggestions)
+                drawLine(graphics,s.a(),s.b(),s == highlighted ? s.fold().color : 0xFF00AA83);
+        }
+        if (tool == ANGLED && anchor != null && inCanvas(cursorX,cursorY)) {
+            var end = DrawingGuides.angled(document,anchor,DrawingSnap.paper(cursorX,cursorY,camera),
+                    DrawingGuides.value(degreeText,false));
+            if (end != null) drawLine(graphics,anchor,end,fold.color);
+        }
         if (rayTool() && anchor != null && inCanvas(cursorX, cursorY)) {
             var end = target == null ? DrawingSnap.paper(cursorX, cursorY, camera) : target.point();
             drawLine(graphics, anchor, end, 0xFFBB00CC);
@@ -558,7 +683,7 @@ final class OrigamiDrawingScreen extends Screen {
                 }
             }
         }
-        if (tool == MIRROR || tool == PERP || tool == COPY || tool == THROUGH || tool == EXTEND || tool == DIVIDE) {
+        if (tool == MIRROR || tool == PERP || tool == COPY || tool == THROUGH || tool == EXTEND || tool == DIVIDE || tool == INSERT || tool == RATIO) {
             if (hover != null && (tool == EXTEND || tool == THROUGH)) {
                 for (var stroke : construction(hover, DrawingSnap.paper(cursorX, cursorY, camera), fold)) {
                     drawLine(graphics, stroke.a(), stroke.b(), stroke.fold().color);
@@ -566,6 +691,14 @@ final class OrigamiDrawingScreen extends Screen {
             }
             if (source != null) drawLine(graphics, source.a(), source.b(), 0xFF00AC48);
             if (hover != null) drawLine(graphics, hover.a(), hover.b(), 0xFF00AC48);
+            if ((tool == INSERT || tool == RATIO) && hover != null) {
+                var point = splitPoint(hover,cursorX,cursorY);
+                if (point != null) {
+                    int px = (int)Math.round(DrawingSnap.screen(point.x(),x,size));
+                    int py = (int)Math.round(DrawingSnap.screen(point.y(),y,size));
+                    graphics.fill(px-2,py-2,px+2,py+2,0xFFAA00CC);
+                }
+            }
             if (tool == DIVIDE && hover != null && actions.get(DIVIDE).active) {
                 for (int i = 1; i < divisions; i++) {
                     double t = (double) i / divisions;

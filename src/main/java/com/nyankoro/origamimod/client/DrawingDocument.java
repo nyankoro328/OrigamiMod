@@ -249,6 +249,60 @@ final class DrawingDocument {
 
     int revision() { return revision; }
 
+    record Join(int first, int second, OrigamiVertex a, OrigamiVertex b) {}
+
+    Join joinAt(OrigamiVertex point) {
+        int first = 0, second = 0;
+        OrigamiVertex a = null, b = null;
+        // 外周や補助線も数え、交点や分岐を消さない。
+        for (int i = 0; i < segments.size(); i++) {
+            var end = segments.get(i).other(point);
+            if (end == null) continue;
+            if (second != 0) return null;
+            if (first == 0) {
+                first = i + 1;
+                a = end;
+            } else {
+                second = i + 1;
+                b = end;
+            }
+        }
+        if (second == 0) return null;
+        var color = pattern.get(first).getColor();
+        if ((color != LineColor.RED_1 && color != LineColor.BLUE_2)
+                || pattern.get(second).getColor() != color) return null;
+        double ax = a.x() - point.x(), ay = a.y() - point.y();
+        double bx = b.x() - point.x(), by = b.y() - point.y();
+        if (ax * bx + ay * by >= 0 || Math.abs(ax * by - ay * bx)
+                > 1e-8 * Math.hypot(ax, ay) * Math.hypot(bx, by)) return null;
+        return new Join(first, second, a, b);
+    }
+
+    void removeVertex(OrigamiVertex point) {
+        var join = joinAt(point);
+        if (join == null) return;
+        var color = pattern.get(join.first()).getColor();
+        beginEdit();
+        pattern.deleteLine(join.second());
+        pattern.deleteLine(join.first());
+        pattern.addLine(join.a().x(), join.a().y(), join.b().x(), join.b().y(), color);
+        refreshGeometry();
+    }
+
+    void split(AngleBisector.Segment segment, OrigamiVertex point) {
+        if (segment == null || point == null) return;
+        int index = segments.indexOf(segment) + 1;
+        if (index == 0) return;
+        var a = segment.a();
+        var b = segment.b();
+        var color = pattern.get(index).getColor();
+        beginEdit();
+        pattern.deleteLine(index);
+        pattern.addLine(a.x(), a.y(), point.x(), point.y(), color);
+        pattern.addLine(point.x(), point.y(), b.x(), b.y(), color);
+        refreshGeometry();
+    }
+
     void divide(AngleBisector.Segment segment, int count) {
         if (segment == null || count < 2 || count > 512) return;
         int index = segments.indexOf(segment) + 1;

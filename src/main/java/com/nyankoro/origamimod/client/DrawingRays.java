@@ -15,6 +15,11 @@ final class DrawingRays {
 
     DrawingRays(DrawingDocument doc) { this.doc = doc; }
 
+    OrigamiVertex endpoint(OrigamiVertex start, double radians) {
+        var hit = cast(start, Math.cos(radians), Math.sin(radians));
+        return hit == null || DrawingSnap.sameEdge(start, hit.point) ? null : hit.point;
+    }
+
     private static double bound(double v) {
         return Math.abs(v) > 200 - EPS ? Math.copySign(200, v) : v;
     }
