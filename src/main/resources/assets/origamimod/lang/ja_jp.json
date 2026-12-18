@@ -1,4 +1,13 @@
 {
+  "gui.origamimod.place.title": "設置調整",
+  "gui.origamimod.place.size": "倍率 %s",
+  "gui.origamimod.place.x": "左右 %s",
+  "gui.origamimod.place.y": "上下 %s",
+  "gui.origamimod.place.depth": "手前 %s",
+  "gui.origamimod.place.angle": "回転 %s",
+  "gui.origamimod.place.pitch": "縦傾き %s",
+  "gui.origamimod.place.yaw": "横傾き %s",
+  "gui.origamimod.place.reset": "リセット",
   "gui.origamimod.finished.delete_title": "完成形を削除しますか？",
   "gui.origamimod.finished.trash": "「%s」を origami/finished/.trash に移動します。元のCPや作成済みアイテム、設置済みの作品は残ります。",
   "gui.origamimod.finished.library": "完成形",

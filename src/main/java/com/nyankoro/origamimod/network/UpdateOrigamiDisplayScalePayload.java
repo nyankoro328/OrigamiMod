@@ -1,5 +1,7 @@
 package com.nyankoro.origamimod.network;
 
+import com.nyankoro.origamimod.entity.DisplayPose;
+
 import com.nyankoro.origamimod.OrigamiMod;
 import com.nyankoro.origamimod.entity.OrigamiDisplayEntity;
 
@@ -22,7 +24,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  */
 public record UpdateOrigamiDisplayScalePayload(
         int entityId,
-        float scale
+        float scale, DisplayPose pose
 ) implements CustomPacketPayload {
 
     public static final Type<UpdateOrigamiDisplayScalePayload>
@@ -55,9 +57,10 @@ public record UpdateOrigamiDisplayScalePayload(
                 payload.entityId()
         );
 
-        buffer.writeFloat(
-                payload.scale()
-        );
+        buffer.writeFloat(payload.scale());
+        var p = payload.pose();
+        buffer.writeByte(p.x()).writeByte(p.y()).writeByte(p.depth());
+        buffer.writeShort(p.pitch()).writeShort(p.yaw()).writeShort(p.angle()).writeBoolean(p.back());
     }
 
 
@@ -67,7 +70,8 @@ public record UpdateOrigamiDisplayScalePayload(
 
         return new UpdateOrigamiDisplayScalePayload(
                 buffer.readVarInt(),
-                buffer.readFloat()
+                buffer.readFloat(), new DisplayPose(buffer.readByte(), buffer.readByte(), buffer.readByte(),
+                        buffer.readShort(), buffer.readShort(), buffer.readShort(), buffer.readBoolean())
         );
     }
 
@@ -142,6 +146,8 @@ public record UpdateOrigamiDisplayScalePayload(
         }
 
 
+        if (!payload.pose().valid()) return;
+        displayEntity.applyPose(payload.pose());
         displayEntity.setDisplayScale(
                 payload.scale()
         );

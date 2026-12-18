@@ -142,6 +142,35 @@ public final class OrigamiDisplayEntity
      */
     private ItemStack storedItem =
             ItemStack.EMPTY;
+    private static final EntityDataAccessor<Integer> PLACED_ANGLE =
+            SynchedEntityData.defineId(OrigamiDisplayEntity.class, EntityDataSerializers.INT);
+
+    public int placedAngle() {
+        return entityData.get(PLACED_ANGLE);
+    }
+
+    private static final EntityDataAccessor<Integer> PITCH =
+            SynchedEntityData.defineId(OrigamiDisplayEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> YAW =
+            SynchedEntityData.defineId(OrigamiDisplayEntity.class, EntityDataSerializers.INT);
+
+    public DisplayPose displayPose() {
+        return new DisplayPose(Math.round(getHorizontalOffset()), Math.round(getVerticalOffset()),
+                Math.round(getDepthOffset() * 16), entityData.get(PITCH), entityData.get(YAW),
+                getDisplayAngle(), isBackSideOutward());
+    }
+
+    public void applyPose(DisplayPose pose) {
+        if (!pose.valid()) return;
+        setHorizontalOffset(pose.x());
+        setVerticalOffset(pose.y());
+        setDepthOffset(pose.depth() / 16f);
+        entityData.set(PITCH, pose.pitch());
+        entityData.set(YAW, pose.yaw());
+        setDisplayAngle(pose.angle());
+        setBackSideOutward(pose.back());
+    }
+
     public OrigamiDisplayEntity(
             EntityType<? extends OrigamiDisplayEntity> type,
             Level level
@@ -201,6 +230,7 @@ public final class OrigamiDisplayEntity
         setDisplayAngle(
                 displayAngle
         );
+        entityData.set(PLACED_ANGLE, getDisplayAngle());
 
         if (sourceStack == null
                 || sourceStack.isEmpty()) {
@@ -229,6 +259,9 @@ public final class OrigamiDisplayEntity
             SynchedEntityData.Builder entityData
     ) {
 
+        entityData.define(PLACED_ANGLE, 0);
+        entityData.define(PITCH, 0);
+        entityData.define(YAW, 0);
         entityData.define(
                 DATA_VISUAL_ASSET_ID,
                 OrigamiItemData.UNASSIGNED
@@ -336,7 +369,10 @@ public final class OrigamiDisplayEntity
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
-        if (DATA_WALL_FACE.equals(accessor) || DATA_SCALE.equals(accessor)) {
+        if (DATA_WALL_FACE.equals(accessor) || DATA_SCALE.equals(accessor) || PITCH.equals(accessor)
+                || YAW.equals(accessor) || DATA_HORIZONTAL_OFFSET.equals(accessor)
+                || DATA_VERTICAL_OFFSET.equals(accessor) || DATA_DEPTH_OFFSET.equals(accessor)
+                || DATA_DISPLAY_ANGLE.equals(accessor)) {
             setBoundingBox(makeBoundingBox(position()));
         }
     }
@@ -551,6 +587,9 @@ public final class OrigamiDisplayEntity
          * 編集用Transformを
          * ワールドデータへ保存する。
          */
+        output.putInt("PlacedAngle", placedAngle());
+        output.putInt("DisplayPitch", entityData.get(PITCH));
+        output.putInt("DisplayYaw", entityData.get(YAW));
         output.putFloat(
                 "DisplayScale",
                 getDisplayScale()
@@ -659,6 +698,8 @@ public final class OrigamiDisplayEntity
         );
 
 
+        entityData.set(PITCH, Math.clamp(input.getIntOr("DisplayPitch", 0), -180, 180));
+        entityData.set(YAW, Math.clamp(input.getIntOr("DisplayYaw", 0), -180, 180));
         setHorizontalOffset(
                 input.getFloatOr(
                         "HorizontalOffset",
@@ -699,8 +740,9 @@ public final class OrigamiDisplayEntity
 
 
         /*
-         * Load後も壁掛けEntityとして固定。
+         * 旧ワールドでは保存時の向きを基準にする。
          */
+        entityData.set(PLACED_ANGLE, normalizeAngle(input.getIntOr("PlacedAngle", getDisplayAngle())));
         this.noPhysics =
                 true;
 
@@ -721,7 +763,7 @@ public final class OrigamiDisplayEntity
     @Override
     protected AABB makeBoundingBox(Vec3 position) {
         if (entityData == null) return DisplayPlacement.bounds(position, Direction.SOUTH, 1F);
-        return DisplayPlacement.bounds(position, getWallFace(), getDisplayScale());
+        return displayPose().bounds(position, getWallFace(), getDisplayScale());
     }
 
     /*

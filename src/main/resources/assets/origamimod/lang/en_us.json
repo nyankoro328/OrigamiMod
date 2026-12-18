@@ -1,4 +1,13 @@
 {
+  "gui.origamimod.place.title": "Placement",
+  "gui.origamimod.place.size": "Size %s",
+  "gui.origamimod.place.x": "X %s",
+  "gui.origamimod.place.y": "Y %s",
+  "gui.origamimod.place.depth": "Depth %s",
+  "gui.origamimod.place.angle": "Angle %s",
+  "gui.origamimod.place.pitch": "Pitch %s",
+  "gui.origamimod.place.yaw": "Yaw %s",
+  "gui.origamimod.place.reset": "Reset",
   "gui.origamimod.finished.delete_title": "Delete saved design?",
   "gui.origamimod.finished.trash": "Move %s to origami/finished/.trash? The original CP, items and placed designs will remain.",
   "gui.origamimod.finished.library": "Saved",

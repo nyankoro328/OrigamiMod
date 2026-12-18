@@ -1,7 +1,8 @@
 package com.nyankoro.origamimod.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import com.nyankoro.origamimod.entity.DisplayPose;
+import net.minecraft.client.Minecraft;
 import com.nyankoro.origamimod.entity.DisplayPlacement;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
@@ -87,23 +88,7 @@ public final class OrigamiDisplayEntityRenderer
                 1.0F;
 
 
-        public float horizontalOffset =
-                0.0F;
-
-
-        public float verticalOffset =
-                0.0F;
-
-
-        public float depthOffset =
-                0.0F;
-
-        public boolean backSideOutward =
-                false;
-
-
-        public int displayAngle =
-                0;
+        public DisplayPose placement;
     }
 
 
@@ -147,22 +132,12 @@ public final class OrigamiDisplayEntityRenderer
                 entity.getDisplayScale();
 
 
-        state.horizontalOffset =
-                entity.getHorizontalOffset();
-
-
-        state.verticalOffset =
-                entity.getVerticalOffset();
-
-
-        state.depthOffset =
-                entity.getDepthOffset();
-
-
-        /*
-         * 前フレームのTexture情報を
-         * 必ずリセットする。
-         */
+        state.placement = entity.displayPose();
+        if (Minecraft.getInstance().gui.screen() instanceof OrigamiDisplayScaleScreen editor
+                && editor.entityId == entity.getId()) {
+            state.placement = editor.placement();
+            state.displayScale = editor.scale();
+        }
         state.frontTexture =
                 null;
 
@@ -175,12 +150,7 @@ public final class OrigamiDisplayEntityRenderer
         state.textureHeight =
                 1;
 
-        state.backSideOutward =
-                entity.isBackSideOutward();
 
-
-        state.displayAngle =
-                entity.getDisplayAngle();
 
 
         if (!entity.hasVisualAsset()) {
@@ -247,134 +217,27 @@ public final class OrigamiDisplayEntityRenderer
         }
 
 
-        Vec3 surfaceNormal = new Vec3(state.wallFace.getStepX(), state.wallFace.getStepY(), state.wallFace.getStepZ());
-        // 水平面は南向きの板をX軸で倒す。表裏の判定だけはワールド座標で行う。
-        boolean horizontal = state.wallFace.getStepY() != 0;
-        Vec3 frontNormal = horizontal ? new Vec3(0, 0, 1) : surfaceNormal;
-
-        /*
-         * Entity位置からCamera方向。
-         */
-        Vec3 toCamera =
-                new Vec3(
-                        camera.pos.x
-                                - state.x,
-                        camera.pos.y
-                                - state.y,
-                        camera.pos.z
-                                - state.z
-                );
-
-
-        /*
-         * Normalと反対側にCameraがいれば
-         * 裏面。
-         */
-        boolean rearView =
-                toCamera.dot(
-                        surfaceNormal
-                ) < 0.0;
-
-
-        /*
-         * outward側にどちらの面を表示するかを反映する。
-         *
-         * backSideOutward=false:
-         *   外側 = front
-         *   裏側 = back
-         *
-         * backSideOutward=true:
-         *   外側 = back
-         *   裏側 = front
-         */
-        boolean useBackTexture =
-                rearView
-                        ^ state.backSideOutward;
-
-
-        Identifier texture =
-                useBackTexture
-                        ? state.backTexture
-                        : state.frontTexture;
-
-
-        /*
-         * frontから見た右方向。
-         *
-         * Y-up × frontNormal
-         */
-        Vec3 frontRight =
-                new Vec3(
-                        0.0,
-                        1.0,
-                        0.0
-                )
-                        .cross(
-                                frontNormal
-                        )
-                        .normalize();
-
-
-        /*
-         * PNGのAspect Ratioを維持する。
-         */
-        float width =
-                DisplayPlacement.SIZE
-                        * state.displayScale;
-
-
-        float height =
-                DisplayPlacement.SIZE
-                        * state.displayScale
-                        * (
-                        (float) state.textureHeight
-                                / state.textureWidth
-                );
-
-
-        float halfWidth =
-                width
-                        * 0.5F;
-
-
-        float halfHeight =
-                height
-                        * 0.5F;
-
-        poseStack.pushPose();
-        if (horizontal) {
-            poseStack.mulPose(Axis.XP.rotationDegrees(-90F * state.wallFace.getStepY()));
-        }
-        submitNodeCollector
-                .submitCustomGeometry(
-                        poseStack,
-                        RenderTypes.entityTranslucent(
-                                texture
-                        ),
-                        (pose, consumer) ->
-                                renderQuad(
-                                        consumer,
-                                        pose,
-                                        frontRight,
-                                        frontNormal,
-                                        halfWidth,
-                                        halfHeight,
-                                        rearView,
-                                        state.backSideOutward,
-                                        state.displayAngle,
-                                        state.lightCoords
-                                )
-                );
-
-
-        poseStack.popPose();
+        submitPaper(state, poseStack, submitNodeCollector, camera.pos, 0xFFFFFFFF);
     }
 
+    static void submitPaper(RenderState state, PoseStack poses, SubmitNodeCollector nodes, Vec3 camera, int tint) {
+        var placement = state.placement;
+        var rotation = placement.orientation(state.wallFace);
+        Vec3 offset = placement.offset(state.wallFace);
+        Vec3 normal = new Vec3(rotation.transform(new org.joml.Vector3f(0, 0, 1)));
+        boolean rear = camera.subtract(state.x, state.y, state.z).subtract(offset).dot(normal) < 0;
+        Identifier texture = rear ^ placement.back() ? state.backTexture : state.frontTexture;
+        float half = DisplayPlacement.SIZE * state.displayScale / 2;
+        float height = half * state.textureHeight / state.textureWidth;
+        poses.pushPose();
+        poses.translate(offset.x, offset.y, offset.z);
+        poses.mulPose(rotation);
+        nodes.submitCustomGeometry(poses, RenderTypes.entityTranslucent(texture), (pose, consumer) ->
+                renderQuad(consumer, pose, new Vec3(1,0,0), new Vec3(0,0,1), half, height,
+                        rear, placement.back(), placement.angle(), state.lightCoords, tint));
+        poses.popPose();
+    }
 
-    /*
-     * Cameraから見えている側だけ
-     * 4頂点のQuadとして描画する。
-     */
     static void renderQuad(
             VertexConsumer consumer,
             PoseStack.Pose pose,
@@ -385,7 +248,7 @@ public final class OrigamiDisplayEntityRenderer
             boolean rearView,
             boolean mirrorX,
             int displayAngle,
-            int lightCoords
+            int lightCoords, int tint
     ) {
 
         float normalSign =
@@ -427,7 +290,7 @@ public final class OrigamiDisplayEntityRenderer
                 normalY,
                 normalZ,
                 displayAngle,
-                lightCoords
+                lightCoords, tint
         );
 
 
@@ -443,7 +306,7 @@ public final class OrigamiDisplayEntityRenderer
                 normalY,
                 normalZ,
                 displayAngle,
-                lightCoords
+                lightCoords, tint
         );
 
 
@@ -459,7 +322,7 @@ public final class OrigamiDisplayEntityRenderer
                 normalY,
                 normalZ,
                 displayAngle,
-                lightCoords
+                lightCoords, tint
         );
 
 
@@ -475,7 +338,7 @@ public final class OrigamiDisplayEntityRenderer
                 normalY,
                 normalZ,
                 displayAngle,
-                lightCoords
+                lightCoords, tint
         );
     }
 
@@ -492,7 +355,7 @@ public final class OrigamiDisplayEntityRenderer
             float normalY,
             float normalZ,
             int displayAngle,
-            int lightCoords
+            int lightCoords, int tint
     ) {
 
         /*
@@ -562,7 +425,7 @@ public final class OrigamiDisplayEntityRenderer
                         z
                 )
                 .setColor(
-                        0xFFFFFFFF
+                        tint
                 )
                 .setUv(
                         u,

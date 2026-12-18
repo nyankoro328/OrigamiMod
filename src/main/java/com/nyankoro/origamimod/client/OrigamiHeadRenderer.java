@@ -97,6 +97,6 @@ public final class OrigamiHeadRenderer implements SpecialModelRenderer<OrigamiHe
         Identifier texture = useBack ? textures.back() : textures.front();
         nodes.submitCustomGeometry(poses, RenderTypes.entityCutoutCull(texture), (pose, vertices) ->
                 OrigamiDisplayEntityRenderer.renderQuad(vertices, pose, new Vec3(direction, 0, 0),
-                        new Vec3(0, 0, direction), HALF_SIZE, HALF_SIZE, false, useBack, angle, light));
+                        new Vec3(0, 0, direction), HALF_SIZE, HALF_SIZE, false, useBack, angle, light, 0xFFFFFFFF));
     }
 }
