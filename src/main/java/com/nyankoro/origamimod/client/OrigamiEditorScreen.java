@@ -128,7 +128,10 @@ public final class OrigamiEditorScreen
 
         addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.fit.title"),
                         b -> EquipmentFitScreen.open(this))
-                .pos(previewX, height - 35).size(previewSize, 20).build());
+                .pos(previewX, height - 35).size((previewSize - 4) / 2, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.finished.library"),
+                        b -> minecraft.gui.setScreen(new FinishedScreen(this)))
+                .pos(previewX + (previewSize + 4) / 2, height - 35).size((previewSize - 4) / 2, 20).build());
 
         int buttonY =
                 height - 60;

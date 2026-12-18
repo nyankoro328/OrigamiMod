@@ -2,6 +2,8 @@ package com.nyankoro.origamimod.client;
 
 import com.nyankoro.origamimod.origami.OrigamiFoldResult;
 import com.nyankoro.origamimod.origami.FoldSearch;
+import com.nyankoro.origamimod.origami.EquipmentLayout;
+import com.nyankoro.origamimod.origami.LayerGroups;
 import com.nyankoro.origamimod.origami.OrigamiUseType;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -112,6 +114,40 @@ public final class OrigamiSettingsScreen
 
 
     private final FoldVariants variants;
+    private EquipmentLayout layout = EquipmentLayout.DEFAULT;
+    private OrigamiUseType fittedUse;
+
+    void restore(FinishedPattern saved, LayerGroups groups) {
+        if (groups != null) {
+            variants.attach(groups);
+            choose(saved.selection(), variants.applied());
+        }
+        appearance = saved.colors();
+        fittedUse = useType = saved.use();
+        layout = saved.fit();
+        previewAngle = saved.angle();
+        previewZoom = saved.zoom();
+        showBack = saved.back();
+    }
+
+    private EquipmentLayout currentFit() {
+        return fittedUse == useType ? layout : EquipmentLayout.DEFAULT;
+    }
+
+    private void saveFinished() {
+        if (pending != null) return;
+        String name = nameInput == null ? cpFileName.replaceFirst("(?i)\\.cp$", "") : nameInput.getValue();
+        int size = FinishedPattern.SIZE;
+        var image = OrigamiPreviewRasterizer.rasterize(showBack ? back : front,
+                size, size, 1.0, previewAngle, appearance, showBack);
+        minecraft.gui.setScreen(new FinishedSaveScreen(this, name, useType, currentFit(), (title, fit) -> {
+            var pattern = new FinishedPattern(FinishedPattern.VERSION, title, variants.selection(), appearance, useType,
+                    fit, showBack, previewAngle, previewZoom, image);
+            pattern.save(minecraft.gameDirectory.toPath().resolve("origami/finished"), cpData);
+            fittedUse = useType;
+            layout = fit;
+        }));
+    }
     void choose(int[] selection, FoldSearch.Solution solution) {
         variants.apply(selection,solution);
         front = solution.front();
@@ -368,8 +404,10 @@ public final class OrigamiSettingsScreen
             }
         }).pos(controlsLeft, y).size(controlsWidth, buttonHeight).build());
 
-        int bottomButtonWidth =
-                100;
+        int bottomButtonWidth = Math.min(100, (width - 20) / 3);
+        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.finished.save"),
+                b -> saveFinished()).pos((width - bottomButtonWidth) / 2, bottomButtonY)
+                .size(bottomButtonWidth, 20).build());
 
         this.addRenderableWidget(
                 Button.builder(
@@ -382,7 +420,7 @@ public final class OrigamiSettingsScreen
                         )
                         .pos(
                                 this.width / 2
-                                        - bottomButtonWidth
+                                        - bottomButtonWidth - bottomButtonWidth / 2
                                         - 4,
                                 bottomButtonY
                         )
@@ -407,7 +445,7 @@ public final class OrigamiSettingsScreen
                                 )
                                 .pos(
                                         this.width / 2
-                                                + 4,
+                                                + bottomButtonWidth / 2 + 4,
                                         bottomButtonY
                                 )
                                 .size(
@@ -589,7 +627,9 @@ public final class OrigamiSettingsScreen
 
         var item = new CreateOrigamiItemPayload(cpFileName.substring(0, cpFileName.length() - 3),
                 exportResult.visualAssetId(), useType, appearance.frontColor(), appearance.backColor(),
-                appearance.edgeColor(), showBack, previewAngle, BundledPatterns.identify(cpData));
+                // アイテムの角度は外向きの面を基準にする。
+                appearance.edgeColor(), showBack, showBack ? Math.floorMod(-previewAngle, 360) : previewAngle,
+                BundledPatterns.identify(cpData), currentFit());
         pending = new Pending(System.nanoTime(), exportResult, item);
         waitTicks = 200;
         createItemButton.active = false;

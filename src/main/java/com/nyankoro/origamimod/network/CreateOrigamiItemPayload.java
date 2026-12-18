@@ -1,5 +1,7 @@
 package com.nyankoro.origamimod.network;
 
+import com.nyankoro.origamimod.origami.EquipmentLayout;
+
 import com.nyankoro.origamimod.OrigamiMod;
 import com.nyankoro.origamimod.origami.WorkInfo;
 import com.nyankoro.origamimod.origami.OrigamiItemData;
@@ -43,7 +45,8 @@ public record CreateOrigamiItemPayload(
         int edgeColor,
         boolean backSideOutward,
         int angle,
-        WorkInfo work
+        WorkInfo work,
+        EquipmentLayout layout
 ) implements CustomPacketPayload {
 
 
@@ -117,6 +120,7 @@ public record CreateOrigamiItemPayload(
                 payload.angle()
         );
         payload.work().write(buffer);
+        EquipmentLayout.STREAM_CODEC.encode(buffer, payload.layout());
     }
 
 
@@ -168,7 +172,8 @@ public record CreateOrigamiItemPayload(
                 edgeColor,
                 backSideOutward,
                 angle,
-                WorkInfo.read(buffer)
+                WorkInfo.read(buffer),
+                EquipmentLayout.STREAM_CODEC.decode(buffer)
         );
     }
 
@@ -241,6 +246,9 @@ public record CreateOrigamiItemPayload(
         if (slot != null) {
             stack.set(DataComponents.EQUIPPABLE, Equippable.builder(slot)
                     .setDamageOnHurt(false).build());
+        }
+        if (payload.useType() != OrigamiUseType.WALL && !payload.layout().equals(EquipmentLayout.DEFAULT)) {
+            stack.set(OrigamiMod.EQUIPMENT_FIT.get(), payload.layout());
         }
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(payload.displayName()));
         stack.set(

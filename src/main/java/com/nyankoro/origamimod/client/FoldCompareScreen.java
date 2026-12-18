@@ -33,7 +33,7 @@ final class FoldCompareScreen extends Screen {
     private double zoom = 1, panX, panY;
     private int dragging = -1;
     private List<OrigamiPreviewRasterizer.Span> front, back;
-    private OrigamiPreviewRasterizer.TransformContext projection, rearProjection;
+    private OrigamiPreviewRasterizer.TransformContext projection;
     private Button scan;
     private Thread worker;
     private int visibleGroups;
@@ -174,11 +174,7 @@ final class FoldCompareScreen extends Screen {
         var pair = preview;
         projection = OrigamiPreviewRasterizer.projection(pair.front(), w,h,zoom,angle,panX,panY);
         front = OrigamiPreviewRasterizer.render(pair.front(), appearance, projection);
-        // 裏は左右反転後の画面で設定角度を適用。移動量も同じ紙上の位置に合わせる。
-        double radians = Math.toRadians(-2.0*angle);
-        rearProjection = OrigamiPreviewRasterizer.projection(pair.back(), w,h,zoom,-angle,
-                panX*Math.cos(radians)-panY*Math.sin(radians),panX*Math.sin(radians)+panY*Math.cos(radians));
-        back = OrigamiPreviewRasterizer.render(pair.back(), appearance, rearProjection);
+        back = OrigamiPreviewRasterizer.render(pair.back(), appearance, projection);
         locate();
     }
 
@@ -191,7 +187,7 @@ final class FoldCompareScreen extends Screen {
             if (groups.count(i) < 2) continue;
             visibleGroups++;
             for (int side=0; side<2; side++) {
-                var p = OrigamiPreviewRasterizer.project(groups.marker(i), side == 0 ? projection : rearProjection);
+                var p = OrigamiPreviewRasterizer.project(groups.marker(i), projection);
                 int x = left(side) + (int)Math.round(side == 0 ? p.x() : w-p.x());
                 int y = TOP + (int)Math.round(p.y());
                 if (sideAt(x,y) == side) dots.add(new Dot(i,side,x,y));
@@ -281,14 +277,8 @@ final class FoldCompareScreen extends Screen {
     }
 
     private void shift(int side, double x, double y) {
-        if (side == 0) {
-            panX += x;
-            panY += y;
-        } else {
-            double r = Math.toRadians(2.0*angle);
-            panX += -x*Math.cos(r)-y*Math.sin(r);
-            panY += -x*Math.sin(r)+y*Math.cos(r);
-        }
+        panX += side == 0 ? x : -x;
+        panY += y;
     }
 
     @Override
