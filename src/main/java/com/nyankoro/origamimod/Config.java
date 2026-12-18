@@ -15,6 +15,12 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 // An example config class. This is not required, but it's a good idea to have one to keep your config organized.
 // Demonstrates how to use Neo's config APIs
 public class Config {
+    private static final ModConfigSpec.Builder SERVER = new ModConfigSpec.Builder();
+    public static final ModConfigSpec.BooleanValue ALLOW_PHOTO_PLACEMENT = SERVER
+            .comment("Allow saved work photos to be made into items and placed directly. Does not affect holograms.")
+            .define("placement.allowPhotoPlacement", false);
+    static final ModConfigSpec SERVER_SPEC = SERVER.build();
+
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec.BooleanValue LOG_DIRT_BLOCK = BUILDER

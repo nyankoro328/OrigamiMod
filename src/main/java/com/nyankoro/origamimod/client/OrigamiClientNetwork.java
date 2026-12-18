@@ -52,6 +52,8 @@ public final class OrigamiClientNetwork {
                 editor.assetChecked(result);
             } else if (Minecraft.getInstance().gui.screen() instanceof ProjectorScreen projector) {
                 projector.assetChecked(result);
+            } else if (Minecraft.getInstance().gui.screen() instanceof PhotoScreen photos) {
+                photos.assetChecked(result);
             }
         });
 

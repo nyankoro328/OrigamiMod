@@ -179,6 +179,12 @@ public final class OrigamiItem
             UseOnContext context
     ) {
 
+        if (context.getItemInHand().has(OrigamiMod.PHOTO_WORK.get())
+                && !com.nyankoro.origamimod.Config.ALLOW_PHOTO_PLACEMENT.getAsBoolean()) {
+            if (context.getLevel().isClientSide() && context.getPlayer() != null)
+                context.getPlayer().sendSystemMessage(Component.translatable("gui.origamimod.finished.photo_disabled"));
+            return InteractionResult.FAIL;
+        }
         var type = com.nyankoro.origamimod.origami.WornOrigami.typeOf(context.getItemInHand());
         if (type != null && type != com.nyankoro.origamimod.origami.OrigamiUseType.WALL) {
             return InteractionResult.PASS;

@@ -1,4 +1,7 @@
 {
+  "gui.origamimod.finished.photo_print": "写真をアイテム化",
+  "gui.origamimod.finished.photo_save_first": "写真の変更を先に保存してください。",
+  "gui.origamimod.finished.photo_disabled": "このワールドでは完成写真の直接設置は無効です。",
   "gui.origamimod.finished.output": "保存・アイテム化",
   "gui.origamimod.finished.only": "保存のみ",
   "gui.origamimod.finished.both": "保存してアイテム化",

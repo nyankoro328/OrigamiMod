@@ -4,6 +4,9 @@ import com.nyankoro.origamimod.origami.OrigamiVisualAssetId;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,17 +34,26 @@ public final class ProjectorEntity extends BlockEntity {
     private Style style = Style.DEFAULT;
     public Style style() { return style; }
     public void adjust(Style next) {
-        if (!next.valid()) return;
+        if (!next.valid() || style.equals(next)) return;
         style = next;
         sync();
+        if (projection != null) play(SoundEvents.BEACON_POWER_SELECT);
     }
     public ProjectorEntity(BlockPos pos, BlockState state) {
         super(OrigamiMod.PROJECTOR_ENTITY.get(), pos, state);
     }
     public Projection projection() { return projection; }
     public void display(Projection next) {
+        if (java.util.Objects.equals(projection, next)) return;
+        SoundEvent sound = next == null ? SoundEvents.BEACON_DEACTIVATE
+                : projection == null ? SoundEvents.BEACON_ACTIVATE : SoundEvents.BEACON_POWER_SELECT;
         projection = next;
         sync();
+        play(sound);
+    }
+    private void play(SoundEvent sound) {
+        if (level != null && !level.isClientSide())
+            level.playSound(null, worldPosition, sound, SoundSource.BLOCKS, .55f, 1f);
     }
     private void sync() {
         setChanged();

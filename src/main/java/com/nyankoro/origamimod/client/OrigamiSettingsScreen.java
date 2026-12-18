@@ -167,6 +167,7 @@ public final class OrigamiSettingsScreen
                 || !FinishedPattern.isFile(sourceWork.file())) {
             var path = WorkArchive.save(folder.resolve("finished"), pattern, cpData, images, sourceWork);
             sourceWork = WorkArchive.open(path);
+            if (!create) playSaveSound();
             if (minecraft.player != null) minecraft.player.sendSystemMessage(FinishedScreen.label("saved", name));
         }
         fittedUse = useType;

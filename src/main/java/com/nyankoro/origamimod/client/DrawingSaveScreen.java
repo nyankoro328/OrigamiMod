@@ -61,6 +61,7 @@ final class DrawingSaveScreen extends OrigamiScreen {
             if (replace) LocalPatterns.replace(folder.resolve(savedName), data);
             else DrawingCp.save(folder, name, data);
             parent.saved(savedName, data);
+            playSaveSound();
             error = false;
             status = I18n.get("gui.origamimod.save.success", savedName);
         } catch (FileAlreadyExistsException e) {

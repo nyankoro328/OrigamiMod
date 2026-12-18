@@ -3,6 +3,8 @@ package com.nyankoro.origamimod;
 import com.mojang.serialization.MapCodec;
 import com.nyankoro.origamimod.client.OrigamiEditorScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -27,6 +29,8 @@ public final class OrigamiWorkbenchBlock extends Block {
                                                Player player, BlockHitResult hitResult) {
         if (level.isClientSide()) {
             OrigamiEditorScreen.openWorkbench();
+        } else {
+            level.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, .45f, .9f);
         }
         return InteractionResult.SUCCESS;
     }

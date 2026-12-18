@@ -227,8 +227,9 @@ public final class OrigamiDisplayEntityRenderer
         Vec3 normal = new Vec3(rotation.transform(new org.joml.Vector3f(0, 0, 1)));
         boolean rear = camera.subtract(state.x, state.y, state.z).subtract(offset).dot(normal) < 0;
         Identifier texture = rear ^ placement.back() ? state.backTexture : state.frontTexture;
-        float half = DisplayPlacement.SIZE * state.displayScale / 2;
-        float height = half * state.textureHeight / state.textureWidth;
+        float unit = DisplayPlacement.SIZE * state.displayScale / (2 * Math.max(state.textureWidth, state.textureHeight));
+        float half = unit * state.textureWidth;
+        float height = unit * state.textureHeight;
         poses.pushPose();
         poses.translate(offset.x, offset.y, offset.z);
         poses.mulPose(rotation);

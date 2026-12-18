@@ -23,6 +23,8 @@ final class PlacementPreview {
         var stack = mc.player.getMainHandItem();
         if (WornOrigami.typeOf(stack) != OrigamiUseType.WALL) stack = mc.player.getOffhandItem();
         if (WornOrigami.typeOf(stack) != OrigamiUseType.WALL) return;
+        if (stack.has(OrigamiMod.PHOTO_WORK.get())
+                && !com.nyankoro.origamimod.Config.ALLOW_PHOTO_PLACEMENT.getAsBoolean()) return;
         var data = stack.get(OrigamiMod.ORIGAMI_DATA.get());
         var textures = OrigamiTextureCache.getIfLoaded(data.visualAssetId());
         if (textures == null) {

@@ -135,6 +135,11 @@ public class OrigamiMod {
             );
 
 
+    public static final Supplier<DataComponentType<java.util.UUID>> PHOTO_WORK =
+            DATA_COMPONENTS.registerComponentType("photo_work", builder -> builder
+                    .persistent(net.minecraft.core.UUIDUtil.CODEC)
+                    .networkSynchronized(net.minecraft.core.UUIDUtil.STREAM_CODEC));
+
     // 保存済み頭装備との互換性のため、登録名 head_fit は維持する。
     public static final Supplier<DataComponentType<EquipmentLayout>> EQUIPMENT_FIT =
             DATA_COMPONENTS.registerComponentType("head_fit",
@@ -223,6 +228,7 @@ public class OrigamiMod {
         modEventBus.addListener(this::addCreative);
 
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        modContainer.registerConfig(ModConfig.Type.SERVER, Config.SERVER_SPEC, "origamimod-server.toml");
 
         // OrieditaがMinecraft側から読み込めるか確認
         //OrieditaSmokeTest.run();

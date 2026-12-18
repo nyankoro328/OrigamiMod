@@ -1,4 +1,7 @@
 {
+  "gui.origamimod.finished.photo_print": "Create photo item",
+  "gui.origamimod.finished.photo_save_first": "Save photo changes first.",
+  "gui.origamimod.finished.photo_disabled": "Direct photo placement is disabled in this world.",
   "gui.origamimod.finished.output": "Save / Create Item",
   "gui.origamimod.finished.only": "Save only",
   "gui.origamimod.finished.both": "Save and create item",

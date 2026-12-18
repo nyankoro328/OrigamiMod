@@ -3,6 +3,8 @@ package com.nyankoro.origamimod.client;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.network.chat.Component;
 
 abstract class OrigamiScreen extends Screen {
@@ -11,6 +13,11 @@ abstract class OrigamiScreen extends Screen {
     }
 
     @Override public boolean isPauseScreen() { return false; }
+
+    protected void playSaveSound() {
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
+                SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1.1f, .35f));
+    }
 
     protected static final class Confirmation extends ConfirmScreen {
         Confirmation(BooleanConsumer callback, Component title, Component message) {

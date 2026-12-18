@@ -3,6 +3,9 @@ package com.nyankoro.origamimod.network;
 import com.nyankoro.origamimod.origami.EquipmentLayout;
 
 import com.nyankoro.origamimod.OrigamiMod;
+import com.nyankoro.origamimod.Config;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import com.nyankoro.origamimod.origami.WorkInfo;
 import com.nyankoro.origamimod.origami.OrigamiItemData;
 import com.nyankoro.origamimod.origami.OrigamiUseType;
@@ -46,8 +49,19 @@ public record CreateOrigamiItemPayload(
         boolean backSideOutward,
         int angle,
         WorkInfo work,
-        EquipmentLayout layout
+        EquipmentLayout layout,
+        UUID photoWork
 ) implements CustomPacketPayload {
+    public CreateOrigamiItemPayload(String displayName, String visualAssetId, OrigamiUseType useType,
+                                    int frontColor, int backColor, int edgeColor, boolean backSideOutward,
+                                    int angle, WorkInfo work, EquipmentLayout layout) {
+        this(displayName, visualAssetId, useType, frontColor, backColor, edgeColor,
+                backSideOutward, angle, work, layout, null);
+    }
+
+    public boolean allowed(boolean allowPhotoPlacement) {
+        return photoWork == null || (allowPhotoPlacement && useType == OrigamiUseType.WALL);
+    }
 
 
     public static final int MAX_FILE_NAME_LENGTH =
@@ -121,6 +135,8 @@ public record CreateOrigamiItemPayload(
         );
         payload.work().write(buffer);
         EquipmentLayout.STREAM_CODEC.encode(buffer, payload.layout());
+        buffer.writeBoolean(payload.photoWork() != null);
+        if (payload.photoWork() != null) buffer.writeUUID(payload.photoWork());
     }
 
 
@@ -173,7 +189,8 @@ public record CreateOrigamiItemPayload(
                 backSideOutward,
                 angle,
                 WorkInfo.read(buffer),
-                EquipmentLayout.STREAM_CODEC.decode(buffer)
+                EquipmentLayout.STREAM_CODEC.decode(buffer),
+                buffer.readBoolean() ? buffer.readUUID() : null
         );
     }
 
@@ -198,6 +215,11 @@ public record CreateOrigamiItemPayload(
             return;
         }
 
+
+        if (!payload.allowed(Config.ALLOW_PHOTO_PLACEMENT.getAsBoolean())) {
+            player.sendSystemMessage(Component.translatable("gui.origamimod.finished.photo_disabled"));
+            return;
+        }
 
         if (!isValid(
                 payload
@@ -251,6 +273,7 @@ public record CreateOrigamiItemPayload(
             stack.set(OrigamiMod.EQUIPMENT_FIT.get(), payload.layout());
         }
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(payload.displayName()));
+        if (payload.photoWork() != null) stack.set(OrigamiMod.PHOTO_WORK.get(), payload.photoWork());
         stack.set(
                 OrigamiMod.ORIGAMI_DATA.get(),
                 new OrigamiItemData(
@@ -294,6 +317,8 @@ public record CreateOrigamiItemPayload(
         }
 
 
+        player.level().playSound(null, player.blockPosition(), SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT,
+                SoundSource.PLAYERS, .6f, 1f);
         OrigamiMod.LOGGER.info(
                 "Created origami item: "
                         + "player={}, "
