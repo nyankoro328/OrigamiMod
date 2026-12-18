@@ -1,11 +1,11 @@
 [
   {
-    "file": "birdbase.cp",
-    "title": "テスト",
+    "file": "creeper.cp",
+    "title": "Creeper",
     "author": "にゃんころ",
-    "link": "https://x.com/nyankoro328"
+    "links": ["https://x.com/nyankoro328"]
   },
-  { "file": "birdbase2.cp", "title": "birdbase2" },
+  { "file": "crane.cp", "title": "折り鶴" },
   {
     "file": "hinoeuma.cp",
     "title": "丙午",

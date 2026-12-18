@@ -12,8 +12,28 @@ public class PresetsCheck {
     public static void main(String[] args) throws Exception {
         if (!PresetsCheck.class.desiredAssertionStatus()) throw new IllegalStateException("Use -ea");
         var folder = Files.createTempDirectory(Path.of("build/tmp"), "finished-");
+        var gallery = BundledPatterns.PATTERNS;
+        assert gallery.size() == 5;
+        assert gallery.stream().noneMatch(p -> p.file().startsWith("birdbase"));
+        for (var piece : gallery) {
+            if (!piece.file().equals("creeper.cp") && !piece.file().equals("crane.cp")) continue;
+            var expected = piece.file().equals("creeper.cp")
+                    ? new WorkInfo("Creeper", "にゃんころ", List.of("https://x.com/nyankoro328"))
+                    : new WorkInfo("折り鶴", "", List.of());
+            assert piece.work().equals(expected);
+            var first = new FoldSearch().find(piece.data(),false,1,step -> {});
+            var images = OrigamiPngExporter.export(first.front(),first.back(),OrigamiAppearance.DEFAULT);
+            var settings = new FinishedPattern(2,"手元の名前",new int[0],OrigamiAppearance.DEFAULT,
+                    OrigamiUseType.WALL,EquipmentLayout.DEFAULT,false,0,1,List.of());
+            var file = WorkArchive.save(folder,settings,piece.data(),images,null);
+            FinishedPattern.rename(file,"変更後");
+            var opened = WorkArchive.open(file);
+            assert opened.work().credits().equals(expected) && opened.credits(opened.cp()).equals(expected);
+            assert Arrays.equals(opened.cp(),piece.data());
+            System.out.println(piece.file()+" credits, fold, PNG, rename OK");
+        }
         for (String cp : List.of("birdbase2.cp", "birdbase.cp")) {
-            var data = Files.readAllBytes(Path.of("src/main/resources/assets/origamimod/origami", cp));
+            var data = Files.readAllBytes(Path.of("checks/fixtures", cp));
             var search = new FoldSearch();
             var result = search.find(data, false, 1, step -> {});
             int[] selection = {};
@@ -45,9 +65,26 @@ public class PresetsCheck {
             var legacy = new FinishedPattern(1, "旧版", selection, colors, OrigamiUseType.FEET, fit, true, 54, 1.5, image);
             assert legacy.angle() == 306 && legacy.version() == FinishedPattern.VERSION;
             var preset = new FinishedPattern(FinishedPattern.VERSION, "試作", selection, colors, OrigamiUseType.FEET, fit, true, 37, 1.5, image);
-            var path = preset.save(folder, data);
-            var other = new FinishedPattern(1, "試作", selection, OrigamiAppearance.DEFAULT, OrigamiUseType.WALL,
-                    EquipmentLayout.DEFAULT, false, 0, 1, List.of()).save(folder, data);
+            var images = OrigamiPngExporter.export(result.front(),result.back(),colors);
+            var path = WorkArchive.save(folder,preset,data,images,null);
+            var archive = WorkArchive.open(path);
+            assert archive.work().visualAssetId().equals(images.visualAssetId());
+            assert Arrays.equals(images.frontPng(),archive.image("folded/front.png"));
+            assert Arrays.equals(images.backPng(),archive.image("folded/back.png"));
+            assert javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(archive.image("thumbnail.png"))).getWidth()==56;
+            var copy = WorkArchive.open(WorkArchive.save(folder,preset,data,images,archive));
+            assert !copy.work().id().equals(archive.work().id());
+            var other = folder.resolve("legacy.origami");
+            try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(other))) {
+                out.putNextEntry(new java.util.zip.ZipEntry("settings.json"));
+                var json = new com.google.gson.Gson().toJsonTree(preset).getAsJsonObject();
+                json.addProperty("version",1);
+                json.addProperty("back",false);
+                out.write(json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.putNextEntry(new java.util.zip.ZipEntry("pattern.cp"));
+                out.write(data);
+            }
+            assert WorkArchive.open(other).work()==null;
             assert !path.equals(other) && !FinishedPattern.load(other).back();
             var read = FinishedPattern.load(path);
             assert Arrays.equals(data, FinishedPattern.data(path));
@@ -72,6 +109,9 @@ public class PresetsCheck {
             }
             FinishedPattern.rename(path, "完成版");
             var renamed = FinishedPattern.load(path);
+            assert WorkArchive.open(path).work().id().equals(archive.work().id());
+            assert WorkArchive.open(path).work().credits().title().equals("完成版");
+            assert Arrays.equals(images.frontPng(),WorkArchive.open(path).image("folded/front.png"));
             assert renamed.name().equals("完成版") && FinishedPattern.load(other).name().equals("試作");
             assert renamed.thumbnail().equals(image) && renamed.fit().equals(fit) && renamed.colors().equals(colors);
             assert Arrays.equals(renamed.selection(), selection) && Arrays.equals(data, FinishedPattern.data(path));

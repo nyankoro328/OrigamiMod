@@ -117,7 +117,11 @@ public final class OrigamiSettingsScreen
     private EquipmentLayout layout = EquipmentLayout.DEFAULT;
     private OrigamiUseType fittedUse;
 
-    void restore(FinishedPattern saved, LayerGroups groups) {
+    private WorkArchive sourceWork;
+
+    void restore(WorkArchive archive, LayerGroups groups) {
+        sourceWork = archive;
+        var saved = archive.settings();
         if (groups != null) {
             variants.attach(groups);
             choose(saved.selection(), variants.applied());
@@ -143,7 +147,8 @@ public final class OrigamiSettingsScreen
         minecraft.gui.setScreen(new FinishedSaveScreen(this, name, useType, currentFit(), (title, fit) -> {
             var pattern = new FinishedPattern(FinishedPattern.VERSION, title, variants.selection(), appearance, useType,
                     fit, showBack, previewAngle, previewZoom, image);
-            pattern.save(minecraft.gameDirectory.toPath().resolve("origami/finished"), cpData);
+            WorkArchive.save(minecraft.gameDirectory.toPath().resolve("origami/finished"), pattern, cpData,
+                    OrigamiPngExporter.export(front, back, appearance), sourceWork);
             fittedUse = useType;
             layout = fit;
         }));
@@ -629,7 +634,7 @@ public final class OrigamiSettingsScreen
                 exportResult.visualAssetId(), useType, appearance.frontColor(), appearance.backColor(),
                 // アイテムの角度は外向きの面を基準にする。
                 appearance.edgeColor(), showBack, showBack ? Math.floorMod(-previewAngle, 360) : previewAngle,
-                BundledPatterns.identify(cpData), currentFit());
+                sourceWork == null ? BundledPatterns.identify(cpData) : sourceWork.credits(cpData), currentFit());
         pending = new Pending(System.nanoTime(), exportResult, item);
         waitTicks = 200;
         createItemButton.active = false;

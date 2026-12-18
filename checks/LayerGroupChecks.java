@@ -66,7 +66,7 @@ public class LayerGroupChecks {
     }
 
     static void sample(String name, int checks) throws Exception {
-        byte[] data = Files.readAllBytes(Path.of("src/main/resources/assets/origamimod/origami").resolve(name));
+        byte[] data = Files.readAllBytes(Path.of("checks/fixtures").resolve(name));
         var input = CpLoader.loadForFolding(new ByteArrayInputStream(data));
         var original = new FoldedFigure(new NoOpBulletinBoard());
         original.estimationOrder = FoldedFigure.EstimationOrder.ORDER_5;

@@ -48,11 +48,12 @@ final class FinishedScreen extends Screen {
             var file = files.get(i);
             int y = 26 + rows.size() * 60;
             try {
-                var saved = FinishedPattern.load(file);
+                var archive = WorkArchive.open(file);
+                var saved = archive.settings();
                 rows.add(saved);
                 addRenderableWidget(Button.builder(Component.literal(saved.name()), b -> {
                     try {
-                        minecraft.gui.setScreen(new DrawingFoldScreen(this, saved, FinishedPattern.data(file)));
+                        minecraft.gui.setScreen(new DrawingFoldScreen(this, archive, archive.cp()));
                     } catch (IOException e) {
                         status = label("error");
                     }

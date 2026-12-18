@@ -119,7 +119,7 @@ public final class OrigamiWorldRenderer {
                 null;
 
         /*
-         * 固定birdbase.cpで
+         * 固定crane.cpで
          * 上書きされないようにする。
          */
         loadAttempted =
@@ -430,18 +430,18 @@ public final class OrigamiWorldRenderer {
                         Objects.requireNonNull(
                                 OrigamiWorldRenderer.class
                                         .getResourceAsStream(
-                                                "/assets/origamimod/origami/birdbase.cp"
+                                                "/assets/origamimod/origami/crane.cp"
                                         ),
-                                "birdbase.cp was not found for front"
+                                "crane.cp was not found for front"
                         );
 
                 InputStream backInput =
                         Objects.requireNonNull(
                                 OrigamiWorldRenderer.class
                                         .getResourceAsStream(
-                                                "/assets/origamimod/origami/birdbase.cp"
+                                                "/assets/origamimod/origami/crane.cp"
                                         ),
-                                "birdbase.cp was not found for back"
+                                "crane.cp was not found for back"
                         )
         ) {
 

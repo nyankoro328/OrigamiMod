@@ -5,6 +5,8 @@ src/generated/**/.cache/* text eol=lf
 src/generated/**/*.json text eol=lf
 
 # Preserve contributed CP bytes for gallery attribution.
+src/main/resources/assets/origamimod/origami/crane.cp -text
+src/main/resources/assets/origamimod/origami/creeper.cp -text
 src/main/resources/assets/origamimod/origami/hinoeuma.cp -text
 src/main/resources/assets/origamimod/origami/kabutomushi.cp -text
 src/main/resources/assets/origamimod/origami/hebitsuka-1_1.cp -text

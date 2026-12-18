@@ -55,9 +55,9 @@ public final class OrieditaSmokeTest {
                      Objects.requireNonNull(
                              OrieditaSmokeTest.class
                                      .getResourceAsStream(
-                                             "/assets/origamimod/origami/birdbase.cp"
+                                             "/assets/origamimod/origami/crane.cp"
                                      ),
-                             "birdbase.cp not found"
+                             "crane.cp not found"
                      )) {
 
             /*

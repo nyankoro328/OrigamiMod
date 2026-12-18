@@ -12,11 +12,13 @@ final class DrawingFoldScreen extends Screen {
     static final FoldSearch SEARCH = new FoldSearch();
     private static final String PREFIX = "gui.origamimod.fold.";
     private final Screen parent;
+    private WorkArchive source;
     private FinishedPattern saved;
 
-    DrawingFoldScreen(Screen parent, FinishedPattern saved, byte[] data) {
-        this(parent, saved.name() + ".cp", data);
-        this.saved = saved;
+    DrawingFoldScreen(Screen parent, WorkArchive archive, byte[] data) {
+        this(parent, archive.settings().name() + ".cp", data);
+        source = archive;
+        saved = archive.settings();
     }
     private final String name;
     private final byte[] data;
@@ -52,7 +54,7 @@ final class DrawingFoldScreen extends Screen {
             screenExecutor.execute(() -> {
                 if (closed) return;
                 var settings = new OrigamiSettingsScreen(parent, name, data, result);
-                if (saved != null) settings.restore(saved, groups);
+                if (saved != null) settings.restore(source, groups);
                 minecraft.gui.setScreen(settings);
             });
         } catch (InterruptedException e) {

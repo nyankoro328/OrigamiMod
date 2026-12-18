@@ -1,21 +1,15 @@
 package com.nyankoro.origamimod.client;
 
-import com.google.gson.Gson;
 import com.nyankoro.origamimod.origami.*;
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
-import java.util.zip.*;
 
 record FinishedPattern(int version, String name, int[] selection, OrigamiAppearance colors,
                        OrigamiUseType use, EquipmentLayout fit, boolean back, int angle, double zoom,
                        List<OrigamiPreviewRasterizer.Span> thumbnail) {
     static final int VERSION = 2;
     static final int SIZE = 56;
-    private static final Gson JSON = new Gson();
-    private static final int MAX_CP = 16 << 20, MAX_INFO = 2 << 20;
-
     FinishedPattern {
         if ((version != 1 && version != VERSION) || name.length() > 128 || !DrawingCp.fileName(name).equals(name + ".cp")
                 || colors == null || use == null || fit.left() == null || fit.right() == null
@@ -44,73 +38,19 @@ record FinishedPattern(int version, String name, int[] selection, OrigamiAppeara
 
     static void rename(Path file, String title) throws IOException {
         if (!isFile(file)) throw new IOException("Missing finished pattern");
-        var old = load(file);
-        if (old.name.equals(title)) return;
-        var updated = new FinishedPattern(old.version, title, old.selection, old.colors, old.use,
-                old.fit, old.back, old.angle, old.zoom, old.thumbnail);
-        var time = Files.getLastModifiedTime(file);
-        Path tmp = updated.writeTemp(file.getParent(), data(file));
-        try {
-            Files.setLastModifiedTime(tmp, time);
-            Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } finally {
-            Files.deleteIfExists(tmp);
-        }
+        WorkArchive.open(file).rename(title);
     }
 
-    Path save(Path folder, byte[] cp) throws IOException {
-        Path tmp = writeTemp(folder, cp);
-        try {
-            return Files.move(tmp, folder.resolve(UUID.randomUUID() + ".origami"));
-        } finally {
-            Files.deleteIfExists(tmp);
-        }
-    }
-
-    private Path writeTemp(Path folder, byte[] cp) throws IOException {
-        byte[] info = JSON.toJson(this).getBytes(StandardCharsets.UTF_8);
-        if (cp.length == 0 || cp.length > MAX_CP || info.length > MAX_INFO) throw new IOException("Size limit");
-        Files.createDirectories(folder);
-        Path tmp = Files.createTempFile(folder, "save-", ".tmp");
-        try {
-            try (var zip = new ZipOutputStream(Files.newOutputStream(tmp))) {
-                zip.putNextEntry(new ZipEntry("settings.json"));
-                zip.write(info);
-                zip.putNextEntry(new ZipEntry("pattern.cp"));
-                zip.write(cp);
-            }
-            return tmp;
-        } catch (IOException | RuntimeException e) {
-            Files.deleteIfExists(tmp);
-            throw e;
-        }
-    }
-
-    private static byte[] read(Path file, String key, int limit) throws IOException {
-        try (var zip = new ZipFile(file.toFile())) {
-            var entry = zip.getEntry(key);
-            if (entry == null || entry.getSize() <= 0 || entry.getSize() > limit) throw new IOException(key);
-            try (var in = zip.getInputStream(entry)) {
-                byte[] bytes = in.readNBytes((int)entry.getSize());
-                var crc = new CRC32();
-                crc.update(bytes);
-                if (bytes.length != entry.getSize() || crc.getValue() != entry.getCrc()) throw new IOException(key);
-                return bytes;
-            }
-        }
+    FinishedPattern withName(String title) {
+        return new FinishedPattern(version,title,selection,colors,use,fit,back,angle,zoom,thumbnail);
     }
 
     static FinishedPattern load(Path file) throws IOException {
-        try {
-            return Objects.requireNonNull(JSON.fromJson(new String(read(file, "settings.json", MAX_INFO),
-                    StandardCharsets.UTF_8), FinishedPattern.class));
-        } catch (RuntimeException e) {
-            throw new IOException("Invalid settings", e);
-        }
+        return WorkArchive.open(file).settings();
     }
 
     static byte[] data(Path file) throws IOException {
-        return read(file, "pattern.cp", MAX_CP);
+        return WorkArchive.open(file).cp();
     }
 
     LayerGroups restore(FoldSearch search, byte[] data) throws Exception {
