@@ -215,6 +215,112 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
 }
 
+abstract class RunChecksTask extends DefaultTask {
+    @Inject
+    abstract org.gradle.process.ExecOperations getExecOperations()
+
+    @InputDirectory
+    abstract DirectoryProperty getChecksDir()
+
+    @InputDirectory
+    abstract DirectoryProperty getChecksClasses()
+
+    @InputFiles
+    abstract ConfigurableFileCollection getRuntimeClasspath()
+
+    @Internal
+    abstract DirectoryProperty getTmpDir()
+
+    @Internal
+    abstract DirectoryProperty getWorkDir()
+
+    @Internal
+    abstract RegularFileProperty getJavaExecutable()
+
+    @Optional
+    @Input
+    abstract Property<String> getFilter()
+
+    @TaskAction
+    void runAll() {
+        def tmpPath = tmpDir.get().asFile.toPath()
+        java.nio.file.Files.createDirectories(tmpPath)
+        def javaBin = javaExecutable.get().asFile.absolutePath
+        def baseCp = [checksClasses.get().asFile.absolutePath] + runtimeClasspath.files.collect { it.absolutePath }
+        def filterValue = filter.orNull?.trim()
+
+        def files = checksDir.get().asFile.listFiles({ File dir, String name -> name.endsWith('.java') } as FilenameFilter)
+        if (files == null || files.length == 0) {
+            logger.lifecycle('No check files found in checks/.')
+            return
+        }
+        Arrays.sort(files, Comparator.comparing { File f -> f.name })
+
+        int executed = 0
+        for (File file : files) {
+            def simpleName = file.name.substring(0, file.name.length() - 5)
+            if (filterValue && !simpleName.equalsIgnoreCase(filterValue)) {
+                continue
+            }
+            def pkgMatcher = (file.getText('UTF-8') =~ /(?m)^\s*package\s+([a-zA-Z0-9_.]+)\s*;/)
+            def fqcn = pkgMatcher.find() ? "${pkgMatcher.group(1)}.${simpleName}" : simpleName
+
+            logger.lifecycle("=== Running check: ${simpleName} (${fqcn}) ===")
+            java.nio.file.Path isolatedResources = null
+            try {
+                def cpEntries = new ArrayList<String>(baseCp)
+                def cmd = [javaBin, '-ea', '-cp']
+                if (simpleName == 'BundledPhotoCheck') {
+                    isolatedResources = java.nio.file.Files.createTempDirectory(tmpPath, 'bundled-photo-check-')
+                    cpEntries.add(0, isolatedResources.toAbsolutePath().toString())
+                }
+                cmd.add(cpEntries.join(File.pathSeparator))
+                cmd.add(fqcn)
+                if (isolatedResources != null) {
+                    cmd.add(isolatedResources.toAbsolutePath().toString())
+                }
+                execOperations.exec { spec ->
+                    spec.workingDir(workDir.get().asFile)
+                    spec.commandLine(cmd)
+                }
+                executed++
+            } finally {
+                if (isolatedResources != null) {
+                    isolatedResources.toFile().deleteDir()
+                }
+            }
+        }
+        if (filterValue && executed == 0) {
+            throw new GradleException("No check matched -Pcheck=${filterValue}")
+        }
+        logger.lifecycle("All ${executed} check(s) passed.")
+    }
+}
+
+def compileChecks = tasks.register('compileChecks', JavaCompile) {
+    group = 'verification'
+    description = 'Compiles standalone verification programs in checks/.'
+    dependsOn tasks.named('classes')
+    source = fileTree('checks') { include '*.java' }
+    classpath = sourceSets.main.output + sourceSets.main.runtimeClasspath
+    destinationDirectory = layout.buildDirectory.dir('classes/java/checks')
+    javaCompiler = javaToolchains.compilerFor(java.toolchain)
+}
+
+tasks.register('runChecks', RunChecksTask) {
+    group = 'verification'
+    description = 'Runs all standalone verification checks in checks/ with assertions enabled (-ea). Use -Pcheck=<ClassName> to run a single check.'
+    dependsOn compileChecks
+    outputs.upToDateWhen { false }
+    checksDir = layout.projectDirectory.dir('checks')
+    checksClasses = compileChecks.flatMap { it.destinationDirectory }
+    runtimeClasspath.from(sourceSets.main.output, sourceSets.main.runtimeClasspath)
+    tmpDir = layout.buildDirectory.dir('tmp')
+    workDir = layout.projectDirectory
+    javaExecutable = javaToolchains.launcherFor(java.toolchain).map { it.executablePath }
+    filter = providers.gradleProperty('check')
+}
+
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.
 idea {
     module {
