@@ -22,7 +22,7 @@ import org.joml.Vector3f;
 
 import java.util.Locale;
 
-final class EquipmentFitScreen extends Screen {
+final class EquipmentFitScreen extends OrigamiScreen {
     private final Screen parent;
     private final List<WornOrigami> pieces;
     private final List<EquipmentLayout> original;

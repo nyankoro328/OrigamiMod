@@ -269,6 +269,15 @@ public record CreateOrigamiItemPayload(
         );
 
 
+        // Charge only after validating the asset and constructing the output stack.
+        if (!player.hasInfiniteMaterials()) {
+            int slotIndex = paperSlot(player);
+            if (slotIndex < 0 || player.getInventory().removeItem(slotIndex, 1).isEmpty()) {
+                player.sendSystemMessage(Component.translatable("gui.origamimod.paper_required"));
+                return;
+            }
+        }
+
         boolean inserted =
                 player.getInventory()
                         .add(
@@ -306,6 +315,14 @@ public record CreateOrigamiItemPayload(
         );
     }
 
+
+    public static int paperSlot(net.minecraft.world.entity.player.Player player) {
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i).is(net.minecraft.world.item.Items.PAPER)) return i;
+        }
+        return -1;
+    }
 
     private static boolean isValid(
             CreateOrigamiItemPayload payload

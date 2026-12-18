@@ -50,19 +50,7 @@ public final class OrigamiClientCommands {
                                 .executes(
                                         context -> {
 
-                                            Minecraft minecraft =
-                                                    Minecraft.getInstance();
-
-
-                                            minecraft.execute(
-                                                    () ->
-                                                            minecraft.gui
-                                                                    .setScreen(
-                                                                            new OrigamiEditorScreen()
-                                                                    )
-                                            );
-
-
+                                            OrigamiEditorScreen.openWorkbench();
                                             return 1;
                                         }
                                 )

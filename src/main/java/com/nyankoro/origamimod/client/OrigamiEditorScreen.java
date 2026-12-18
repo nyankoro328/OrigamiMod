@@ -1,10 +1,13 @@
 package com.nyankoro.origamimod.client;
 
 import com.nyankoro.origamimod.OrigamiMod;
+import com.nyankoro.origamimod.network.CreateOrigamiItemPayload;
+import com.nyankoro.origamimod.network.VisualAssetQuery;
+import com.nyankoro.origamimod.origami.EquipmentLayout;
+import com.nyankoro.origamimod.origami.OrigamiUseType;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.resources.language.I18n;
 
@@ -16,7 +19,7 @@ import java.util.List;
 
 
 public final class OrigamiEditorScreen
-        extends Screen {
+        extends OrigamiScreen {
 
     private byte[] cpData;
 
@@ -35,6 +38,9 @@ public final class OrigamiEditorScreen
 
     private Button foldButton;
     private Button editButton;
+    private Button patternButton;
+    private ItemCreation pending;
+    private int waitTicks;
 
 
     /*
@@ -52,6 +58,11 @@ public final class OrigamiEditorScreen
 
     private int libraryButtonY;
 
+
+    public static void openWorkbench() {
+        var client = net.minecraft.client.Minecraft.getInstance();
+        client.execute(() -> client.gui.setScreen(new OrigamiEditorScreen()));
+    }
 
     public OrigamiEditorScreen() {
 
@@ -135,7 +146,12 @@ public final class OrigamiEditorScreen
 
         int buttonY =
                 height - 60;
-        libraryButtonY = buttonY - 25;
+        libraryButtonY = buttonY - 50;
+        patternButton = addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.editor.print"),
+                        b -> printPattern())
+                .pos(controlsX, buttonY - 25).size(controlsWidth, 20).build());
+        patternButton.active = cpData != null && pending == null;
+        ItemCreation.showCost(patternButton);
         int newWidth = (controlsWidth - 4) / 2;
         this.addRenderableWidget(
                 Button.builder(Component.translatable("gui.origamimod.editor.new"),
@@ -165,6 +181,56 @@ public final class OrigamiEditorScreen
                 .pos(controlsX, buttonY + 25).size(newWidth, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.editor.close"), b -> onClose())
                 .pos(right, buttonY + 25).size(rightWidth, 20).build());
+    }
+
+    private void printPattern() {
+        if (cpData == null || pending != null) return;
+        if (!ItemCreation.hasPaper()) {
+            status = I18n.get("gui.origamimod.paper_required");
+            return;
+        }
+        String name = cpFileName.replaceFirst("(?i)\\.cp$", "");
+        if (name.isBlank() || name.length() > CreateOrigamiItemPayload.MAX_FILE_NAME_LENGTH) {
+            status = I18n.get("gui.origamimod.settings.invalid");
+            return;
+        }
+        try {
+            var images = OrigamiPngExporter.exportPattern(cpData);
+            var item = new CreateOrigamiItemPayload(name, images.visualAssetId(), OrigamiUseType.WALL,
+                    0xFFF5F5F5, 0xFFF5F5F5, 0xFF202020, false, 0,
+                    BundledPatterns.identify(cpData), EquipmentLayout.DEFAULT);
+            pending = ItemCreation.query(images, item);
+            waitTicks = 200;
+            patternButton.active = false;
+            status = I18n.get("gui.origamimod.settings.checking");
+        } catch (java.io.IOException | IllegalArgumentException ex) {
+            OrigamiMod.LOGGER.warn("Cannot export crease pattern", ex);
+            status = I18n.get("gui.origamimod.settings.export");
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (pending != null && --waitTicks <= 0) {
+            pending = null;
+            patternButton.active = true;
+            status = I18n.get("gui.origamimod.settings.image");
+        }
+    }
+
+    void assetChecked(VisualAssetQuery.Result result) {
+        if (pending == null || result.requestId() != pending.id()) return;
+        var request = pending;
+        pending = null;
+        patternButton.active = true;
+        try {
+            request.send(result.stored());
+            status = I18n.get("gui.origamimod.editor.loaded", cpFileName);
+        } catch (IllegalArgumentException ex) {
+            OrigamiMod.LOGGER.warn("Cannot upload crease pattern", ex);
+            status = I18n.get("gui.origamimod.settings.image");
+        }
     }
 
     private void editPattern() {
@@ -432,7 +498,8 @@ public final class OrigamiEditorScreen
 
             if (foldButton != null) {
 
-                editButton.active = foldButton.active = true;
+                pending = null;
+                patternButton.active = editButton.active = foldButton.active = true;
             }
 
 

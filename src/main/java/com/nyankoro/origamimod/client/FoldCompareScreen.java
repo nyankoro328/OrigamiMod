@@ -6,13 +6,12 @@ import com.nyankoro.origamimod.origami.LayerGroups;
 import com.nyankoro.origamimod.origami.OrigamiAppearance;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-final class FoldCompareScreen extends Screen {
+final class FoldCompareScreen extends OrigamiScreen {
     private static final int TOP = 32;
     private static final int BATCH = 32;
     private record Dot(int group, int side, int x, int y) {}

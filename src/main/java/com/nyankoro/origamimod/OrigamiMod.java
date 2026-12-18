@@ -13,6 +13,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -59,6 +60,22 @@ public class OrigamiMod {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
     // Create a Deferred Register to hold Items which will all be registered under the "origamimod" namespace
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+
+    public static final DeferredBlock<ProjectorBlock> PROJECTOR = BLOCKS.registerBlock(
+            "origami_projector", ProjectorBlock::new, p -> p.mapColor(MapColor.SNOW).strength(2.5F)
+                    .sound(net.minecraft.world.level.block.SoundType.METAL).lightLevel(s -> 5).noOcclusion());
+    public static final DeferredItem<BlockItem> PROJECTOR_ITEM = ITEMS.registerSimpleBlockItem("origami_projector", PROJECTOR);
+    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    public static final java.util.function.Supplier<BlockEntityType<ProjectorEntity>> PROJECTOR_ENTITY =
+            BLOCK_ENTITIES.register("origami_projector", () -> new BlockEntityType<>(
+                    ProjectorEntity::new, PROJECTOR.get()));
+
+    public static final DeferredBlock<OrigamiWorkbenchBlock> ORIGAMI_WORKBENCH = BLOCKS.registerBlock(
+            "origami_workbench", OrigamiWorkbenchBlock::new,
+            p -> p.mapColor(MapColor.SNOW).strength(2.5F).sound(net.minecraft.world.level.block.SoundType.METAL));
+    public static final DeferredItem<BlockItem> ORIGAMI_WORKBENCH_ITEM =
+            ITEMS.registerSimpleBlockItem("origami_workbench", ORIGAMI_WORKBENCH);
     /*
      * Origami ModのEntityType。
      */
@@ -162,8 +179,10 @@ public class OrigamiMod {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.origamimod")) //The language key for the title of your CreativeModeTab
             .withTabsBefore(CreativeModeTabs.COMBAT)
-            .icon(() -> EXAMPLE_ITEM.get().getDefaultInstance())
+            .icon(() -> ORIGAMI_WORKBENCH_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
+                output.accept(ORIGAMI_WORKBENCH_ITEM.get());
+                output.accept(PROJECTOR_ITEM.get());
                 output.accept(
                         EXAMPLE_ITEM.get()
                 );
@@ -183,6 +202,7 @@ public class OrigamiMod {
         );
 
         BLOCKS.register(modEventBus);
+        BLOCK_ENTITIES.register(modEventBus);
 
         ENTITY_TYPES.register(
                 modEventBus
@@ -222,6 +242,10 @@ public class OrigamiMod {
 
     // Add the example block item to the building blocks tab
     private void addCreative(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
+            event.accept(ORIGAMI_WORKBENCH_ITEM);
+            event.accept(PROJECTOR_ITEM);
+        }
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
             event.accept(EXAMPLE_BLOCK_ITEM);
         }

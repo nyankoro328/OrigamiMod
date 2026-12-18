@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "origamimod:block/origami_workbench_top",
+    "side": "origamimod:block/origami_workbench_side",
+    "bottom": "origamimod:block/origami_workbench_bottom"
+  }
+}

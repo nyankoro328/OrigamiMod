@@ -4,8 +4,6 @@ import com.nyankoro.origamimod.OrigamiMod;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.util.Util;
@@ -15,7 +13,7 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-final class DrawingSaveScreen extends Screen {
+final class DrawingSaveScreen extends OrigamiScreen {
     private final OrigamiDrawingScreen parent;
     private final byte[] data;
     private final Path folder;
@@ -66,7 +64,7 @@ final class DrawingSaveScreen extends Screen {
             error = false;
             status = I18n.get("gui.origamimod.save.success", savedName);
         } catch (FileAlreadyExistsException e) {
-            minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
+            minecraft.gui.setScreen(new Confirmation(confirmed -> {
                 minecraft.gui.setScreen(this);
                 if (confirmed) save(true);
             }, Component.translatable("gui.origamimod.local.overwrite"),

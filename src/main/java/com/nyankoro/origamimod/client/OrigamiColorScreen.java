@@ -5,14 +5,13 @@ import com.nyankoro.origamimod.origami.OrigamiFoldResult;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.awt.Color;
 import java.util.List;
 
-final class OrigamiColorScreen extends Screen {
+final class OrigamiColorScreen extends OrigamiScreen {
     private static final int[] PRESETS = {
             0xFFFFFFFF, 0xFFF5F5F5, 0xFFAAAAAA, 0xFF555555, 0xFF202020, 0xFF000000,
             0xFF88573A, 0xFFE05A5A, 0xFFFF9F43, 0xFFFFC857,

@@ -48,6 +48,10 @@ public final class OrigamiClientNetwork {
         event.register(VisualAssetQuery.Result.TYPE, HandlerThread.MAIN, (result, context) -> {
             if (Minecraft.getInstance().gui.screen() instanceof OrigamiSettingsScreen screen) {
                 screen.assetChecked(result);
+            } else if (Minecraft.getInstance().gui.screen() instanceof OrigamiEditorScreen editor) {
+                editor.assetChecked(result);
+            } else if (Minecraft.getInstance().gui.screen() instanceof ProjectorScreen projector) {
+                projector.assetChecked(result);
             }
         });
 

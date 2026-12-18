@@ -58,6 +58,7 @@ public final class OrigamiClientEntityRenderers {
             EntityRenderersEvent.RegisterRenderers event
     ) {
 
+        event.registerBlockEntityRenderer(OrigamiMod.PROJECTOR_ENTITY.get(), context -> new ProjectorRenderer());
         event.registerEntityRenderer(
                 OrigamiMod
                         .ORIGAMI_DISPLAY_ENTITY

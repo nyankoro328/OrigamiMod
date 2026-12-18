@@ -81,7 +81,7 @@ IntelliJ の Gradle JVM と PowerShell の Java は異なる場合がある。�
 
 ## 同梱作品の登録
 
-- 現在の通信バージョンは21（設置時の基準角を同期）。クライアントとサーバーを揃える。作品情報は画像とは別にアイテムに保存する。既存の壁掛けには元のアイテム名を表示する。
+- 現在の通信バージョンは23（投影台のサイズ・高さ・エフェクトを同期）。クライアントとサーバーを揃える。作品情報は画像とは別にアイテムに保存する。既存の壁掛けには元のアイテム名を表示する。
 - 回転は設置時を0°として表示。旧ワールドでは保存時の角度を基準にする。床・天井の移動軸は調整画面を開いた時のプレイヤーの東西南北に合わせる。
 - 設置用アイテムを持ってブロックに照準を合わせると半透明プレビュー。設置後の右クリックで面を基準に位置を1/16ブロック単位、角度を1度単位で調整する。完了で送信、Escで破棄。
 - 「完成形を保存」で `origami/finished/` に作品ごとの `.origami`（ZIP）を保存する。`work.json` に作品ID、クレジット、説明、画像ID、写真一覧を持ち、`pattern.cp`、`settings.json`、`folded/front.png`、`folded/back.png`、`thumbnail.png` をまとめる。新規保存は別ID、名前変更はID維持。同梱作品は原本と同じCPなら登録クレジットを優先する。旧形式は読み込み可能。解の再現はソルバーのグループ順と探索順に依存する。
@@ -90,11 +90,12 @@ IntelliJ の Gradle JVM と PowerShell の Java は異なる場合がある。�
 - `src/main/resources/assets/origamimod/origami/` に小文字英数字・ハイフン・アンダースコアのファイル名で .cp を置き、同じ場所の `gallery.json` の配列に次の形式で1件追加する。
 
 ```json
-{ "file": "sample.cp", "title": "作品名", "author": "作者名", "links": ["https://example.com/work", "https://example.com/author"] }
+{ "file": "sample.cp", "title": "作品名", "author": "作者名", "links": ["https://example.com/work", "https://example.com/author"], "photos": ["sample_front.png", "sample_side.jpg"] }
 ```
 
 - title は128文字以内、author は64文字以内。author と links は省略可。links は重複を除いて最大6件。旧形式の link も読み込める。各リンクはポートや認証情報を含まないHTTPSのURL（ASCIIで256文字以内）。リンク先は開く前に確認する。
 - 同じ内容のCPは1件だけ登録する。ローカルでもバイト列が一致すればアイテム化時に同じ作品情報を使う。再編集などで内容が変わると自動では引き継がない。
+- 完成写真は任意。公開・再配布の許可を得て撮影情報を除去した画像を `src/main/resources/assets/origamimod/origami/photos/` に置く。`photos` に表示順で最大8枚のファイル名を指定する。拡張子は png、jpg、jpeg、小文字英数字・ハイフン・アンダースコアで拡張子を除き96文字以内。1枚20 MiB、5000万画素、長辺16384pxまで。同梱一覧は閲覧専用。原本と同じCPから完成形を新規保存するときに写真を取り込み、保存済み作品からの再保存ではユーザーの写真一覧を優先する。
 
 ## 作図機能の設計候補
 

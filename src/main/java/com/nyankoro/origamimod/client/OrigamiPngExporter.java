@@ -118,6 +118,17 @@ public final class OrigamiPngExporter {
      * デバッグ確認用として
      * 画像ID照会後に必要な場合だけ送信する。
      */
+    public static ExportResult exportPattern(byte[] cpData) throws IOException {
+        BufferedImage image = CreasePatternPreviewTexture.paperImage(cpData, IMAGE_SIZE);
+        int[] pixels = image.getRGB(0, 0, IMAGE_SIZE, IMAGE_SIZE, null, 0, IMAGE_SIZE);
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", output);
+        byte[] png = output.toByteArray();
+        // Back-face mirroring is handled by the display renderer.
+        String id = OrigamiVisualAssetId.calculate(IMAGE_SIZE, IMAGE_SIZE, pixels, pixels);
+        return new ExportResult(id, png, png);
+    }
+
     public static ExportResult export(
             OrigamiFoldResult front,
             OrigamiFoldResult back,

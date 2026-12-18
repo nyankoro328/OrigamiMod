@@ -3,14 +3,15 @@ package com.nyankoro.origamimod.client;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.network.chat.Component;
+import com.nyankoro.origamimod.ProjectorEntity;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 
-final class FinishedScreen extends Screen {
+final class FinishedScreen extends OrigamiScreen {
     private final Screen parent;
+    private final ProjectorEntity projector;
     private final List<FinishedPattern> rows = new ArrayList<>();
     private int page, pages;
     private Component status;
@@ -20,8 +21,13 @@ final class FinishedScreen extends Screen {
     }
 
     FinishedScreen(Screen parent) {
-        super(label("library"));
+        this(parent, null);
+    }
+
+    FinishedScreen(Screen parent, ProjectorEntity projector) {
+        super(projector == null ? label("library") : ProjectorScreen.text("choose"));
         this.parent = parent;
+        this.projector = projector;
     }
 
     @Override protected void init() {
@@ -51,13 +57,18 @@ final class FinishedScreen extends Screen {
                 var archive = WorkArchive.open(file);
                 var saved = archive.settings();
                 rows.add(saved);
-                addRenderableWidget(Button.builder(Component.literal(saved.name()), b -> {
-                    try {
-                        minecraft.gui.setScreen(new DrawingFoldScreen(this, archive, archive.cp()));
-                    } catch (IOException e) {
-                        status = label("error");
-                    }
-                }).pos(x + 62, y + 4).size(area - 62, 22).build());
+                addRenderableWidget(Button.builder(Component.literal(saved.name()), b -> select(archive))
+                        .pos(x + 62, y + 4).size(area - 62, 22).build());
+                if (projector != null) {
+                    addRenderableWidget(Button.builder(ProjectorScreen.text("select"), b -> select(archive))
+                            .pos(x + area - 94, y + 30).size(94, 20).build());
+                    continue;
+                }
+                addRenderableWidget(Button.builder(label("photos", archive.work() == null ? 0 : archive.work().photos().size()),
+                        b -> {
+                            if (archive.work() == null) status = label("photo_legacy");
+                            else minecraft.gui.setScreen(new PhotoScreen(this, archive));
+                        }).pos(x + area - 181, y + 30).size(65, 20).build());
                 addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.local.rename"),
                         b -> minecraft.gui.setScreen(new FinishedSaveScreen(this, saved.name(), file)))
                         .pos(x + area - 112, y + 30).size(62, 20).build());
@@ -69,16 +80,37 @@ final class FinishedScreen extends Screen {
             }
         }
         int y = height - 28;
+        int center = width / 2;
+        if (projector != null) {
+            addRenderableWidget(Button.builder(ProjectorScreen.text("off"), b -> ProjectorScreen.stop(projector))
+                    .pos(x, y).size(38, 20).build());
+            addRenderableWidget(Button.builder(ProjectorScreen.text("adjust"),
+                    b -> minecraft.gui.setScreen(new ProjectionControls(this, projector)))
+                    .pos(x + 42, y).size(42, 20).build()).active = projector.projection() != null;
+        }
         addRenderableWidget(Button.builder(Component.literal("<"), b -> { page--; rebuildWidgets(); })
-                .pos(x, y).size(40, 20).build()).active = page > 0;
+                .pos(center - 60, y).size(26, 20).build()).active = page > 0;
         addRenderableWidget(Button.builder(Component.literal(">"), b -> { page++; rebuildWidgets(); })
-                .pos(x + 104, y).size(40, 20).build()).active = page + 1 < pages;
+                .pos(center + 34, y).size(26, 20).build()).active = page + 1 < pages;
         addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.back"), b -> onClose())
-                .pos(x + area - 92, y).size(92, 20).build());
+                .pos(x + area - 84, y).size(84, 20).build());
+    }
+
+    private void select(WorkArchive archive) {
+        if (projector != null) {
+            if (archive.work() == null) status = label("photo_legacy");
+            else minecraft.gui.setScreen(new ProjectorScreen(this, projector, archive));
+            return;
+        }
+        try {
+            minecraft.gui.setScreen(new DrawingFoldScreen(this, archive, archive.cp()));
+        } catch (IOException e) {
+            status = label("error");
+        }
     }
 
     private void confirmDelete(Path file, String name) {
-        minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
+        minecraft.gui.setScreen(new Confirmation(confirmed -> {
             try {
                 if (confirmed) FinishedPattern.trash(file);
                 minecraft.gui.setScreen(this);
@@ -108,6 +140,6 @@ final class FinishedScreen extends Screen {
             }
             y += 60;
         }
-        g.centeredText(font, (page + 1) + "/" + pages, x + 72, height - 22, -1);
+        g.centeredText(font, (page + 1) + "/" + pages, width / 2, height - 22, -1);
     }
 }

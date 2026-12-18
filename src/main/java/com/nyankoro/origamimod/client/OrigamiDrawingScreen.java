@@ -6,7 +6,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -18,7 +17,7 @@ import java.util.BitSet;
 import static com.nyankoro.origamimod.client.DrawingAction.*;
 import java.util.Locale;
 
-final class OrigamiDrawingScreen extends Screen {
+final class OrigamiDrawingScreen extends OrigamiScreen {
     private static final int LEFT = 10;
     private static final int PANEL = 100;
     private static final int CANVAS_LEFT = LEFT + PANEL;
@@ -541,7 +540,7 @@ final class OrigamiDrawingScreen extends Screen {
             minecraft.gui.setScreen(parent);
             return;
         }
-        minecraft.gui.setScreen(new ConfirmScreen(
+        minecraft.gui.setScreen(new Confirmation(
                 discard -> {
                     if (discard) draft.clear();
                     minecraft.gui.setScreen(discard ? parent : this);

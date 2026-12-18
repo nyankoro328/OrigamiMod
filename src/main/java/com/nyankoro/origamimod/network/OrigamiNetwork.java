@@ -24,7 +24,7 @@ public final class OrigamiNetwork {
          */
         PayloadRegistrar registrar =
                 event.registrar(
-                        "21"
+                        "23"
                 );
 
 
@@ -32,6 +32,7 @@ public final class OrigamiNetwork {
          * Client -> Server
          */
         registrar.playToServer(UpdateEquipmentFit.TYPE, UpdateEquipmentFit.CODEC, UpdateEquipmentFit::handle);
+        registrar.playToServer(SetProjection.TYPE, SetProjection.CODEC, SetProjection::handle);
         registrar.playToServer(
                 CreateOrigamiItemPayload.TYPE,
                 CreateOrigamiItemPayload.STREAM_CODEC,

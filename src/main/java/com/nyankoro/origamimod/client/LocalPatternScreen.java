@@ -3,8 +3,6 @@ package com.nyankoro.origamimod.client;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
@@ -14,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-final class LocalPatternScreen extends Screen {
+final class LocalPatternScreen extends OrigamiScreen {
     private final OrigamiEditorScreen parent;
     private final Path folder;
     private record Row(Button open, Button rename, Button delete) {}
@@ -128,7 +126,7 @@ final class LocalPatternScreen extends Screen {
     }
 
     private void delete(Path file) {
-        minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
+        minecraft.gui.setScreen(new Confirmation(confirmed -> {
             minecraft.gui.setScreen(this);
             if (!confirmed) return;
             try {
@@ -154,7 +152,7 @@ final class LocalPatternScreen extends Screen {
         g.centeredText(font, label("library.page", page + 1, lastPage() + 1), width / 2, height - 43, 0xFFCCCCCC);
     }
 
-    private final class Rename extends Screen {
+    private final class Rename extends OrigamiScreen {
         private final Path source;
         private String value;
         private Component message = label("save.extension");

@@ -13,7 +13,8 @@ import javax.imageio.ImageIO;
 // One local edition. Settings and the archive have independent format versions.
 record WorkArchive(Manifest work, FinishedPattern settings, Path file) {
     private static final Gson JSON = new Gson();
-    private static final int MAX_IMAGE = 4 << 20;
+    static final int MAX_IMAGE = 4 << 20;
+    static final int MAX_PHOTOS = 8;
     private static final int MAX_CP = 16 << 20;
     private static final int MAX_INFO = 2 << 20;
     private static final List<String> IMAGES = List.of("folded/front.png", "folded/back.png", "thumbnail.png");
@@ -22,7 +23,7 @@ record WorkArchive(Manifest work, FinishedPattern settings, Path file) {
                     String visualAssetId, List<String> photos) {
         Manifest {
             if (version != 1 || id == null || credits == null || description.length() > 4096
-                    || !visualAssetId.matches("[0-9a-f]{64}") || photos.size() > 8
+                    || !visualAssetId.matches("[0-9a-f]{64}") || photos.size() > MAX_PHOTOS
                     || photos.stream().anyMatch(p -> !p.matches("photos/[a-zA-Z0-9_-]{1,64}[.]png"))
                     || new HashSet<>(photos).size() != photos.size())
                 throw new IllegalArgumentException("Invalid work manifest");
@@ -72,11 +73,12 @@ record WorkArchive(Manifest work, FinishedPattern settings, Path file) {
             var previous = original == null ? WorkInfo.EMPTY : original.credits();
             credits = new WorkInfo(settings.name(), previous.author(), previous.links());
         }
+        Map<String, byte[]> photos = original == null ? BundledPatterns.photosFor(cp) : Map.of();
         var manifest = new Manifest(1, UUID.randomUUID(), credits,
                 original == null ? "" : original.description(), images.visualAssetId(),
-                original == null ? List.of() : original.photos());
+                original == null ? List.copyOf(photos.keySet()) : original.photos());
         var file = folder.resolve(manifest.id() + ".origami");
-        new WorkArchive(manifest, settings, file).write(cp, images, source, false);
+        new WorkArchive(manifest, settings, file).write(cp, images, source, false, photos);
         return file;
     }
 
@@ -89,11 +91,18 @@ record WorkArchive(Manifest work, FinishedPattern settings, Path file) {
             var credits = new WorkInfo(name,work.credits().author(),work.credits().links());
             manifest = new Manifest(1,work.id(),credits,work.description(),work.visualAssetId(),work.photos());
         }
-        new WorkArchive(manifest,updated,file).write(data,null,this,true);
+        new WorkArchive(manifest,updated,file).write(data,null,this,true,Map.of());
+    }
+
+    void savePhotos(List<String> paths, Map<String, byte[]> additions) throws IOException {
+        if (work == null || !FinishedPattern.isFile(file) || !work.equals(open(file).work()))
+            throw new IOException("Work changed or missing");
+        var updated = new Manifest(1, work.id(), work.credits(), work.description(), work.visualAssetId(), paths);
+        new WorkArchive(updated, settings, file).write(cp(), null, this, true, additions);
     }
 
     private void write(byte[] cp, OrigamiPngExporter.ExportResult images, WorkArchive source,
-                       boolean replace) throws IOException {
+                       boolean replace, Map<String, byte[]> additions) throws IOException {
         Files.createDirectories(file.getParent());
         Path tmp = Files.createTempFile(file.getParent(),"save-", ".tmp");
         try {
@@ -109,7 +118,10 @@ record WorkArchive(Manifest work, FinishedPattern settings, Path file) {
                         put(zip,IMAGES.get(1),images.backPng(),MAX_IMAGE);
                         put(zip,IMAGES.get(2),thumbnail(),MAX_IMAGE);
                     }
-                    for (String key : work.photos()) put(zip,key,source.image(key),MAX_IMAGE);
+                    for (String key : work.photos()) {
+                        byte[] added = additions.get(key);
+                        put(zip, key, added == null ? source.image(key) : added, MAX_IMAGE);
+                    }
                 }
             }
             if (replace) {

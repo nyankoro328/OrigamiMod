@@ -121,8 +121,14 @@ public final class CreasePatternPreviewTexture
 
     /*
      * LineSegmentSetを
-     * 1024×1024画像へ描画する。
+     * プレビューと設置用の画像へ同じ配色で描画する。
      */
+    static BufferedImage paperImage(byte[] cpData, int size) throws IOException {
+        try (var input = new ByteArrayInputStream(cpData)) {
+            return rasterize(CpLoader.loadForFolding(input).rawLineSegmentSet(), size);
+        }
+    }
+
     private static BufferedImage rasterize(
             LineSegmentSet lineSegmentSet,
             int size

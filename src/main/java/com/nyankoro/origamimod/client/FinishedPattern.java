@@ -41,6 +41,12 @@ record FinishedPattern(int version, String name, int[] selection, OrigamiAppeara
         WorkArchive.open(file).rename(title);
     }
 
+    boolean sameSettings(FinishedPattern other) {
+        return name.equals(other.name) && Arrays.equals(selection, other.selection)
+                && colors.equals(other.colors) && use == other.use && fit.equals(other.fit)
+                && back == other.back && angle == other.angle && zoom == other.zoom;
+    }
+
     FinishedPattern withName(String title) {
         return new FinishedPattern(version,title,selection,colors,use,fit,back,angle,zoom,thumbnail);
     }

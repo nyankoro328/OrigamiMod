@@ -26,7 +26,7 @@ import net.minecraft.client.gui.components.EditBox;
 import java.util.Locale;
 
 
-public final class CreasePatternLibraryScreen extends Screen {
+public final class CreasePatternLibraryScreen extends OrigamiScreen {
     private static final int LIST_TOP = 68;
     private static final int ROW_HEIGHT = 26;
     private static final int BOTTOM_RESERVED = 46;

@@ -3,12 +3,11 @@ package com.nyankoro.origamimod.client;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import static com.nyankoro.origamimod.client.BundledPatterns.PATTERNS;
 
-final class GalleryScreen extends Screen {
+final class GalleryScreen extends OrigamiScreen {
     private final OrigamiEditorScreen parent;
     private int page;
 
@@ -35,6 +34,12 @@ final class GalleryScreen extends Screen {
             if (!work.links().isEmpty()) {
                 labelWidth -= 96;
                 addRenderableWidget(WorkLinksScreen.button(this, work, x + labelWidth + 4, y, 92));
+            }
+            if (!pattern.photos().isEmpty()) {
+                labelWidth -= 64;
+                addRenderableWidget(Button.builder(FinishedScreen.label("photos", pattern.photos().size()),
+                        b -> minecraft.gui.setScreen(new PhotoScreen(this, pattern)))
+                        .pos(x + labelWidth + 4, y).size(60, 20).build());
             }
             addRenderableWidget(Button.builder(label, b -> {
                 parent.loadCreasePattern(pattern.file(), pattern.data().clone());

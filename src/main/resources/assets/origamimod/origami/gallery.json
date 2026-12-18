@@ -9,18 +9,21 @@
   {
     "file": "hinoeuma.cp",
     "title": "丙午",
+    "photos": ["hinoeuma.png"],
     "author": "六嶋大智",
     "links": ["https://x.com/Origami__Club?s=20", "https://www.instagram.com/origami._club/#"]
   },
   {
     "file": "kabutomushi.cp",
     "title": "カブトムシ",
+    "photos": ["kabutomushi.png"],
     "author": "六嶋大智",
     "links": ["https://x.com/Origami__Club?s=20", "https://www.instagram.com/origami._club/#"]
   },
   {
     "file": "hebitsuka-1_1.cp",
     "title": "蛇使い座1.1",
+    "photos": ["hebitsuka-1_1.png"],
     "author": "六嶋大智",
     "links": ["https://x.com/Origami__Club?s=20", "https://www.instagram.com/origami._club/#"]
   }

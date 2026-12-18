@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import java.net.URI;
 import java.util.Locale;
 
-final class WorkLinksScreen extends Screen {
+final class WorkLinksScreen extends OrigamiScreen {
     private final Screen parent;
     private final WorkInfo work;
 

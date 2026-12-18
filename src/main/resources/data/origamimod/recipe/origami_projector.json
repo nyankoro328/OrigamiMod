@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:glass",
+    "I": "minecraft:iron_ingot",
+    "A": "minecraft:amethyst_shard",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " G ",
+    "IAI",
+    "IRI"
+  ],
+  "result": {
+    "id": "origamimod:origami_projector"
+  }
+}

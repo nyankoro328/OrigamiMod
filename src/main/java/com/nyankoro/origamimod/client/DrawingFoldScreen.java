@@ -8,7 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.resources.language.I18n;
 
-final class DrawingFoldScreen extends Screen {
+final class DrawingFoldScreen extends OrigamiScreen {
     static final FoldSearch SEARCH = new FoldSearch();
     private static final String PREFIX = "gui.origamimod.fold.";
     private final Screen parent;
