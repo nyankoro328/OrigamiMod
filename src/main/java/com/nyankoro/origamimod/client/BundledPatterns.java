@@ -12,7 +12,7 @@ import java.util.Arrays;
 import java.util.List;
 
 final class BundledPatterns {
-    private record Entry(String file, String title, String author, String link) {}
+    private record Entry(String file, String title, String author, String link, List<String> links) {}
     record Pattern(String file, WorkInfo work, byte[] data) {}
     static final List<Pattern> PATTERNS = load();
     private static InputStream open(String file) throws IOException {
@@ -26,7 +26,7 @@ final class BundledPatterns {
         try (var reader = new InputStreamReader(open("gallery.json"), StandardCharsets.UTF_8)) {
             for (var entry : new Gson().fromJson(reader, Entry[].class)) {
                 if (entry == null || entry.file == null || !entry.file.matches("[a-z0-9_-]+[.]cp")) continue;
-                var work = new WorkInfo(entry.title, entry.author, entry.link);
+                var work = new WorkInfo(entry.title, entry.author, entry.link, entry.links);
                 if (work.title().isBlank()) continue;
                 try (var stream = open(entry.file)) {
                     var data = stream.readAllBytes();

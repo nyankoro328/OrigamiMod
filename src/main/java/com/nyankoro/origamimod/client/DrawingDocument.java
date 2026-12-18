@@ -30,6 +30,14 @@ final class DrawingDocument {
             this.color = color;
         }
 
+        LineColor lineColor() {
+            return switch (this) {
+                case MOUNTAIN -> LineColor.RED_1;
+                case VALLEY -> LineColor.BLUE_2;
+                case FLAT -> LineColor.CYAN_3;
+            };
+        }
+
         Fold effective(boolean control) {
             if (!control || this == FLAT) return this;
             return this == MOUNTAIN ? VALLEY : MOUNTAIN;
@@ -157,18 +165,27 @@ final class DrawingDocument {
         beginEdit();
         int previous = pattern.getTotal();
         pattern.addLine(a.x(), a.y(), point.x(), point.y(),
-                fold == Fold.MOUNTAIN ? LineColor.RED_1 : LineColor.BLUE_2);
+                fold.lineColor());
         pattern.divideLineSegmentWithNewLines(previous, pattern.getTotal());
         refreshGeometry();
     }
 
     void addStrokes(List<DrawingRays.Stroke> strokes) {
+        applyStrokes(strokes, false);
+    }
+
+    void applyStrokes(List<DrawingRays.Stroke> strokes, boolean replaceSelection) {
         if (strokes.isEmpty()) return;
         beginEdit();
+        if (replaceSelection) {
+            for (var line : lines.reversed()) {
+                if (selection.get(line.index)) pattern.deleteLine(line.index);
+            }
+        }
         int previous = pattern.getTotal();
         for (var stroke : strokes) {
             pattern.addLine(stroke.a().x(), stroke.a().y(), stroke.b().x(), stroke.b().y(),
-                    stroke.fold() == Fold.MOUNTAIN ? LineColor.RED_1 : LineColor.BLUE_2);
+                    stroke.fold().lineColor());
         }
         pattern.divideLineSegmentWithNewLines(previous, pattern.getTotal());
         refreshGeometry();
@@ -228,7 +245,31 @@ final class DrawingDocument {
         refreshGeometry();
     }
 
+    private int revision;
+
+    int revision() { return revision; }
+
+    void divide(AngleBisector.Segment segment, int count) {
+        if (segment == null || count < 2 || count > 512) return;
+        int index = segments.indexOf(segment) + 1;
+        if (index == 0) return;
+        beginEdit();
+        var color = pattern.get(index).getColor();
+        pattern.deleteLine(index);
+        var a = segment.a();
+        var b = segment.b();
+        var last = a;
+        for (int i = 1; i <= count; i++) {
+            var next = i == count ? b : new OrigamiVertex(a.x() + (b.x()-a.x())*i/count,
+                    a.y() + (b.y()-a.y())*i/count);
+            pattern.addLine(last.x(), last.y(), next.x(), next.y(), color);
+            last = next;
+        }
+        refreshGeometry();
+    }
+
     private void refreshGeometry() {
+        revision++;
         selection.clear();
         lines.clear();
         segments.clear();

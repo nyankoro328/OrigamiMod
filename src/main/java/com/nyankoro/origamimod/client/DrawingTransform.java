@@ -4,6 +4,36 @@ import com.nyankoro.origamimod.client.AngleBisector.Segment;
 import com.nyankoro.origamimod.origami.OrigamiVertex;
 
 final class DrawingTransform {
+    // 参照点がある場合は基点を中心に回転。移動量や角度は全線で共通。
+    static java.util.List<DrawingRays.Stroke> transform(DrawingDocument doc, OrigamiVertex base,
+            OrigamiVertex reference, OrigamiVertex destination) {
+        var result = new java.util.ArrayList<DrawingRays.Stroke>();
+        if (base.equals(destination)) return result;
+        double x = destination.x()-base.x(), y = destination.y()-base.y();
+        var matrix = new java.awt.geom.AffineTransform();
+        if (reference == null) matrix.translate(x,y);
+        else {
+            if (reference.equals(base)) return result;
+            double angle = Math.atan2(y,x) - Math.atan2(reference.y()-base.y(),reference.x()-base.x());
+            matrix.rotate(angle,base.x(),base.y());
+            if (matrix.isIdentity()) return result;
+        }
+        for (var line : doc.lines()) {
+            if (!doc.selection.get(line.index())) continue;
+            var a = map(matrix,line.a());
+            var b = map(matrix,line.b());
+            if (a == null || b == null || DrawingSnap.sameEdge(a,b)) return java.util.List.of();
+            result.add(new DrawingRays.Stroke(a,b,line.fold()));
+        }
+        return result;
+    }
+
+    private static OrigamiVertex map(java.awt.geom.AffineTransform matrix, OrigamiVertex p) {
+        var q = matrix.transform(new java.awt.geom.Point2D.Double(p.x(),p.y()), null);
+        if (Math.max(Math.abs(q.getX()),Math.abs(q.getY())) > 200.0000001) return null;
+        return new OrigamiVertex(Math.clamp(q.getX(),-200,200) + 0.0, Math.clamp(q.getY(),-200,200) + 0.0);
+    }
+
     private static final double EPS = 1e-7;
 
     private static OrigamiVertex project(OrigamiVertex p, Segment axis, boolean reflect) {

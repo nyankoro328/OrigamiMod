@@ -3,7 +3,6 @@ package com.nyankoro.origamimod.client;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -33,12 +32,9 @@ final class GalleryScreen extends Screen {
             }
             int y = 32 + row * 24;
             int labelWidth = w;
-            if (!work.link().isEmpty()) {
+            if (!work.links().isEmpty()) {
                 labelWidth -= 96;
-                addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.work.link"),
-                                ConfirmLinkScreen.confirmLink(this, work.link(), false))
-                        .pos(x + labelWidth + 4, y).size(92, 20)
-                        .tooltip(Tooltip.create(Component.literal(work.link()))).build());
+                addRenderableWidget(WorkLinksScreen.button(this, work, x + labelWidth + 4, y, 92));
             }
             addRenderableWidget(Button.builder(label, b -> {
                 parent.loadCreasePattern(pattern.file(), pattern.data().clone());

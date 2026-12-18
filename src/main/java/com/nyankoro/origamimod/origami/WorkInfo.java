@@ -5,20 +5,30 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.net.URI;
+import java.util.List;
+import java.util.stream.Stream;
 
 // 画像を再利用する場合も作品情報はアイテムごとに保持する。
-public record WorkInfo(String title, String author, String link) {
-    public static final WorkInfo EMPTY = new WorkInfo("", "", "");
+public record WorkInfo(String title, String author, List<String> links) {
+    public static final int MAX_LINKS = 6;
+    public static final WorkInfo EMPTY = new WorkInfo("", "", List.of());
     public static final Codec<WorkInfo> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.optionalFieldOf("title", "").forGetter(WorkInfo::title),
             Codec.STRING.optionalFieldOf("author", "").forGetter(WorkInfo::author),
-            Codec.STRING.optionalFieldOf("link", "").forGetter(WorkInfo::link)
+            Codec.STRING.optionalFieldOf("link", "").forGetter(w -> ""),
+            Codec.STRING.listOf().optionalFieldOf("links", List.of()).forGetter(WorkInfo::links)
     ).apply(i, WorkInfo::new));
+
+    public WorkInfo(String title, String author, String legacy, List<String> links) {
+        this(title, author, Stream.concat(Stream.ofNullable(legacy),
+                links == null ? Stream.empty() : links.stream()).toList());
+    }
 
     public WorkInfo {
         title = clean(title, 128);
         author = clean(author, 64);
-        link = safeLink(link);
+        links = links.stream().map(WorkInfo::safeLink).filter(url -> !url.isEmpty())
+                .distinct().limit(MAX_LINKS).toList();
     }
 
     private static String clean(String value, int limit) {
@@ -42,10 +52,17 @@ public record WorkInfo(String title, String author, String link) {
     public void write(FriendlyByteBuf buffer) {
         buffer.writeUtf(title, 128);
         buffer.writeUtf(author, 64);
-        buffer.writeUtf(link, 256);
+        buffer.writeVarInt(links.size());
+        for (String link : links) buffer.writeUtf(link, 256);
     }
 
     public static WorkInfo read(FriendlyByteBuf buffer) {
-        return new WorkInfo(buffer.readUtf(128), buffer.readUtf(64), buffer.readUtf(256));
+        String title = buffer.readUtf(128);
+        String author = buffer.readUtf(64);
+        int count = buffer.readVarInt();
+        if (count < 0 || count > MAX_LINKS) throw new IllegalArgumentException("Invalid work link count");
+        var links = new java.util.ArrayList<String>(count);
+        for (int i = 0; i < count; i++) links.add(buffer.readUtf(256));
+        return new WorkInfo(title, author, links);
     }
 }

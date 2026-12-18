@@ -1,8 +1,6 @@
 package com.nyankoro.origamimod.client;
 
 import com.nyankoro.origamimod.OrigamiMod;
-import com.nyankoro.origamimod.origami.OrigamiFoldResult;
-import com.nyankoro.origamimod.origami.OrieditaAdapter;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -10,7 +8,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.resources.language.I18n;
 
-import java.io.ByteArrayInputStream;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -237,82 +234,8 @@ public final class OrigamiEditorScreen
 
 
     private void foldCp() {
-
-        if (cpData == null) {
-            return;
-        }
-
-
-        status =
-                I18n.get("gui.origamimod.fold.progress");
-
-
-        try {
-
-            OrigamiFoldResult front;
-
-            OrigamiFoldResult back;
-
-
-            try (
-                    ByteArrayInputStream frontInput =
-                            new ByteArrayInputStream(
-                                    cpData
-                            );
-
-                    ByteArrayInputStream backInput =
-                            new ByteArrayInputStream(
-                                    cpData
-                            )
-            ) {
-
-                front =
-                        OrieditaAdapter.fold(
-                                frontInput
-                        );
-
-
-                back =
-                        OrieditaAdapter.foldBack(
-                                backInput
-                        );
-            }
-
-
-            /*
-             * 折りたたみ成功。
-             *
-             * CPプレビューを保持したまま、
-             * 設定画面へ遷移する。
-             *
-             * 「戻る」でこのScreenへ戻った際、
-             * 同じCPプレビューを再利用できる。
-             */
-            this.minecraft.gui
-                    .setScreen(
-                            new OrigamiSettingsScreen(
-                                    this,
-                                    cpFileName,
-                                    cpData,
-                                    front,
-                                    back
-                            )
-                    );
-
-
-        } catch (Exception e) {
-
-            status =
-                    I18n.get("gui.origamimod.fold.failed");
-
-
-            OrigamiMod.LOGGER.error(
-                    "Failed to fold imported CP",
-                    e
-            );
-        }
+        if (cpData != null) minecraft.gui.setScreen(new DrawingFoldScreen(this, cpFileName, cpData));
     }
-
 
     /*
      * DynamicTexture解放。

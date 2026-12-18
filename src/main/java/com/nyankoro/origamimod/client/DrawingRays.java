@@ -21,6 +21,10 @@ final class DrawingRays {
 
     // 単位方向 (x,y) の半直線に一番近い交点。複数の異なる軸が重なる点では停止する。
     private Hit cast(OrigamiVertex p, double x, double y) {
+        return cast(p,x,y,0);
+    }
+
+    private Hit cast(OrigamiVertex p, double x, double y, double covered) {
         double best = Double.POSITIVE_INFINITY;
         Hit hit = null;
         for (var s : doc.segments()) {
@@ -30,7 +34,15 @@ final class DrawingRays {
             if (Math.abs(det) < EPS) {
                 if (Math.abs(dx*y - dy*x) < EPS) {
                     double t = dx*x + dy*y, end = t + u*x + v*y;
-                    if (Math.min(t,end) <= EPS && Math.max(t,end) > EPS) return null;
+                    if (Math.max(t,end) <= EPS) continue;
+                    double near = Math.min(t,end);
+                    // なぞっている区間とその延長上の線は反射軸に含めない。
+                    if (covered > 0 && near <= covered + EPS) continue;
+                    if (near <= EPS) return null;
+                    if (near < best) {
+                        best = near;
+                        hit = new Hit(t < end ? s.a() : s.b(), x, y, true);
+                    }
                 }
                 continue;
             }
@@ -46,6 +58,38 @@ final class DrawingRays {
                     ambiguous || DrawingSnap.sameEdge(s.a(),s.b()));
         }
         return hit;
+    }
+
+    List<Stroke> through(OrigamiVertex p, AngleBisector.Segment axis, Fold fold) {
+        double dx = axis.b().x()-axis.a().x(), dy = axis.b().y()-axis.a().y();
+        double len = Math.hypot(dx,dy);
+        if (len < EPS) return strokes;
+        var left = cast(p,-dx/len,-dy/len);
+        var right = cast(p,dx/len,dy/len);
+        var a = left == null ? p : left.point;
+        var b = right == null ? p : right.point;
+        if (!a.equals(b) && !DrawingSnap.sameEdge(a,b)) strokes.add(new Stroke(a,b,fold));
+        return strokes;
+    }
+
+    List<Stroke> extend(AngleBisector.Segment line, OrigamiVertex cursor) {
+        var a = line.a();
+        var b = line.b();
+        double dx = b.x()-a.x(), dy = b.y()-a.y();
+        double len = Math.hypot(dx,dy);
+        if (len < EPS) return strokes;
+        boolean forward = (cursor.x()-a.x())*dx + (cursor.y()-a.y())*dy >= len*len/2;
+        var start = forward ? b : a;
+        double scale = (forward ? 1 : -1)/len;
+        var hit = cast(start,dx*scale,dy*scale);
+        if (hit == null || DrawingSnap.sameEdge(start,hit.point)) return strokes;
+        for (var l : doc.lines()) {
+            if (l.a().equals(a) && l.b().equals(b)) {
+                strokes.add(new Stroke(start,hit.point,l.fold()));
+                break;
+            }
+        }
+        return strokes;
     }
 
     List<Stroke> parallel(OrigamiVertex a, OrigamiVertex b, Fold fold, int divisions) {
@@ -92,6 +136,22 @@ final class DrawingRays {
         return strokes;
     }
 
+    // 始点が線分の途中でも、進行方向に重なる折り線の終端を求める。
+    private Stroke existing(OrigamiVertex p, double x, double y) {
+        for (var line : doc.lines()) {
+            if (line.fold() == Fold.FLAT) continue;
+            var a = line.a();
+            var b = line.b();
+            double ax = a.x()-p.x(), ay = a.y()-p.y();
+            double bx = b.x()-p.x(), by = b.y()-p.y();
+            if (Math.abs(ax*y-ay*x) > EPS || Math.abs(bx*y-by*x) > EPS) continue;
+            double t = ax*x+ay*y, u = bx*x+by*y;
+            if (Math.min(t,u) <= EPS && Math.max(t,u) > EPS)
+                return new Stroke(p, t > u ? a : b, line.fold());
+        }
+        return null;
+    }
+
     List<Stroke> trace(OrigamiVertex a, OrigamiVertex b, Fold fold) {
         double length = Math.hypot(a.x()-b.x(),a.y()-b.y());
         if (length < EPS) return strokes;
@@ -99,9 +159,22 @@ final class DrawingRays {
         var p = a;
         // 循環や極端に細かい反射で操作が止まらないようにする。
         for (int i = 0; i < 512; i++) {
-            var hit = cast(p,x,y);
+            var prior = existing(p,x,y);
+            double covered = prior == null ? 0 : Math.hypot(prior.b.x()-p.x(),prior.b.y()-p.y());
+            var hit = cast(p,x,y,covered);
+            if (prior != null) {
+                if (hit == null || Math.hypot(hit.point.x()-p.x(),hit.point.y()-p.y()) > covered + EPS) {
+                    // 等分点など反射軸がない頂点では同じ方向に進む。
+                    if (prior.fold != fold) strokes.add(new Stroke(p,prior.b,fold));
+                    p = prior.b;
+                    continue;
+                }
+                // 計算誤差で既存頂点のすぐ隣に別の頂点を作らない。
+                if (Math.hypot(hit.point.x()-prior.b.x(),hit.point.y()-prior.b.y()) <= EPS)
+                    hit = new Hit(prior.b,hit.x,hit.y,hit.stop);
+            }
             if (hit == null || DrawingSnap.sameEdge(p,hit.point)) break;
-            strokes.add(new Stroke(p,hit.point,fold));
+            if (prior == null || prior.fold != fold) strokes.add(new Stroke(p,hit.point,fold));
             if (hit.stop || Math.hypot(hit.point.x()-a.x(),hit.point.y()-a.y()) < EPS) break;
             double dot = x*hit.x + y*hit.y;
             x -= 2*dot*hit.x;

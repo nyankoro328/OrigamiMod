@@ -1,6 +1,7 @@
 package com.nyankoro.origamimod.client;
 
 import com.nyankoro.origamimod.origami.OrigamiFoldResult;
+import com.nyankoro.origamimod.origami.FoldSearch;
 import com.nyankoro.origamimod.origami.OrigamiUseType;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -39,9 +40,9 @@ public final class OrigamiSettingsScreen
     private Pending pending;
     private int waitTicks;
 
-    private final OrigamiFoldResult front;
+    private OrigamiFoldResult front;
 
-    private final OrigamiFoldResult back;
+    private OrigamiFoldResult back;
 
     private final byte[] cpData;
 
@@ -110,12 +111,24 @@ public final class OrigamiSettingsScreen
     private Button sideButton;
 
 
+    private final FoldVariants variants;
+    void choose(int[] selection, FoldSearch.Solution solution) {
+        variants.apply(selection,solution);
+        front = solution.front();
+        back = solution.back();
+    }
+
+    private void compare() {
+        if (pending != null) return;
+        minecraft.gui.setScreen(new FoldCompareScreen(this, variants, cpData,
+                parent instanceof OrigamiDrawingScreen, appearance, previewAngle));
+    }
+
     public OrigamiSettingsScreen(
             Screen parent,
             String cpFileName,
             byte[] cpData,
-            OrigamiFoldResult front,
-            OrigamiFoldResult back
+            FoldSearch.Solution solution
     ) {
 
         super(
@@ -128,11 +141,9 @@ public final class OrigamiSettingsScreen
         this.cpFileName =
                 cpFileName;
 
-        this.front =
-                front;
-
-        this.back =
-                back;
+        variants = new FoldVariants(solution);
+        front = solution.front();
+        back = solution.back();
 
         this.cpData =
                 cpData.clone();
@@ -140,11 +151,7 @@ public final class OrigamiSettingsScreen
 
     @Override
     public void onClose() {
-        if (parent instanceof OrigamiDrawingScreen) {
-            minecraft.gui.setScreen(parent);
-        } else {
-            super.onClose();
-        }
+        minecraft.gui.setScreen(parent);
     }
 
     @Override
@@ -182,6 +189,11 @@ public final class OrigamiSettingsScreen
         int rows = 7;
         int labelHeight = font.lineHeight + 4;
         int rowSpace = previewHeight - labelHeight;
+        if (variants.applied().more()) {
+            previewHeight -= 22;
+            addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.compare.open"), b -> compare())
+                    .pos(previewLeft, previewTop + previewHeight + 3).size(previewWidth, 18).build());
+        }
         int rowGap = Math.clamp((rowSpace - rows * 20) / (rows - 1), 2, 12);
         int buttonHeight = Math.clamp((rowSpace - (rows - 1) * rowGap) / rows, 14, 20);
         int rowStep = buttonHeight + rowGap;

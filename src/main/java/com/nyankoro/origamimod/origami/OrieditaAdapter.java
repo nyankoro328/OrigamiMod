@@ -215,6 +215,12 @@ public final class OrieditaAdapter {
                 startingFaceId
         );
 
+        return view(foldedFigure, rearView, loaded, startingFaceId, debugDirectory);
+    }
+
+    static OrigamiFoldResult view(FoldedFigure foldedFigure, boolean rearView, CpLoader.LoadResult loaded,
+                                  int startingFaceId, Path debugDirectory) throws IOException, InterruptedException {
+        if (Thread.interrupted()) throw new InterruptedException();
         PointSet foldedWire =
                 foldedFigure
                         .wireFrameWorker_foldedNotSubdivided
@@ -271,6 +277,7 @@ public final class OrieditaAdapter {
              regionId <= regionCount;
              regionId++) {
 
+            if (Thread.interrupted()) throw new InterruptedException();
             if (regionId >= subFaces.length) {
                 break;
             }
@@ -302,6 +309,7 @@ public final class OrieditaAdapter {
              regionId <= regionCount;
              regionId++) {
 
+            if (Thread.interrupted()) throw new InterruptedException();
             if (regionId >= subFaces.length) {
                 break;
             }

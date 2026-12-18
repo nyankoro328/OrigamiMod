@@ -1,65 +1,74 @@
 package com.nyankoro.origamimod.client;
 
 import com.nyankoro.origamimod.OrigamiMod;
-import com.nyankoro.origamimod.origami.CpLoader;
-import com.nyankoro.origamimod.origami.OrieditaAdapter;
+import com.nyankoro.origamimod.origami.FoldSearch;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.resources.language.I18n;
 
-import java.io.ByteArrayInputStream;
-
 final class DrawingFoldScreen extends Screen {
-    private final OrigamiDrawingScreen parent;
+    static final FoldSearch SEARCH = new FoldSearch();
+    private static final String PREFIX = "gui.origamimod.fold.";
+    private final Screen parent;
     private final String name;
     private final byte[] data;
+    private final boolean strict;
+    private final int index = 1;
+    private final long started = System.nanoTime();
+    private volatile int stage;
+    private volatile boolean closed;
     private Thread worker;
-    private String error;
+    private Button cancel;
+    private String error, detail;
 
-    DrawingFoldScreen(OrigamiDrawingScreen parent, String name, byte[] data) {
-        super(Component.translatable("gui.origamimod.fold.trial"));
+    DrawingFoldScreen(Screen parent, String name, byte[] data) {
+        super(Component.translatable(PREFIX + "trial"));
         this.parent = parent;
         this.name = name;
         this.data = data;
+        this.strict = parent instanceof OrigamiDrawingScreen;
     }
 
     @Override
     protected void init() {
-        addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.drawing.back"), b -> onClose())
-                .pos(width / 2 - 60, height / 2 + 15).size(120, 20).build());
-        if (worker == null) {
-            worker = Thread.ofVirtual().name("origami-preview").start(this::fold);
-        }
+        cancel = addRenderableWidget(Button.builder(Component.translatable(error == null ? "gui.cancel" : "gui.origamimod.back"),
+                b -> onClose()).pos(width / 2 - 60, height / 2 + 42).size(120, 20).build());
+        if (worker == null) worker = Thread.ofVirtual().name("origami-preview").start(this::fold);
     }
 
     private void fold() {
         try {
-            var loaded = CpLoader.loadForFolding(new ByteArrayInputStream(data));
-            if (loaded.selectedConnectedLineCount() != loaded.rawLineCount()) {
-                screenExecutor.execute(() -> error = I18n.get("gui.origamimod.fold.disconnected"));
-                return;
-            }
-            var front = OrieditaAdapter.foldFront(loaded);
-            if (Thread.currentThread().isInterrupted()) return;
-            var back = OrieditaAdapter.foldBack(new ByteArrayInputStream(data));
-            if (front.faces().isEmpty() || back.faces().isEmpty()) {
-                throw new IllegalStateException("Empty folded preview");
-            }
-            // 画面を離れた後に計算が完了しても、編集中の画面を切り替えない。
-            screenExecutor.execute(() -> minecraft.gui.setScreen(
-                    new OrigamiSettingsScreen(parent, name, data, front, back)));
+            var solution = SEARCH.find(data, strict, index, step -> stage = step);
+            screenExecutor.execute(() -> {
+                if (closed) return;
+                minecraft.gui.setScreen(new OrigamiSettingsScreen(parent, name, data, solution));
+            });
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            failed("interrupted", "");
+        } catch (FoldSearch.Failure e) {
+            failed(e.reason, e.detail);
         } catch (Exception e) {
-            if (!(e instanceof InterruptedException)) {
-                OrigamiMod.LOGGER.error("Failed to fold drawing", e);
-            }
-            screenExecutor.execute(() -> error = I18n.get("gui.origamimod.fold.failed"));
+            OrigamiMod.LOGGER.error("Fold failed at stage {} for solution {}", stage, index, e);
+            failed(stage == 0 ? "input_error" : "failed", e.getClass().getSimpleName()
+                    + (e.getMessage() == null ? "" : " - " + e.getMessage().replaceAll("[\\r\\n]", " ")));
         }
+    }
+
+    private void failed(String reason, String info) {
+        screenExecutor.execute(() -> {
+            if (closed) return;
+            error = I18n.get(PREFIX + reason);
+            detail = reason.equals("disconnected") ? I18n.get(PREFIX + "omitted", info) : info;
+            cancel.setMessage(Component.translatable("gui.origamimod.back"));
+        });
     }
 
     @Override
     public void removed() {
+        closed = true;
         if (worker != null) worker.interrupt();
     }
 
@@ -71,7 +80,26 @@ final class DrawingFoldScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         super.extractBackground(graphics, mouseX, mouseY, partialTicks);
-        graphics.centeredText(font, error != null ? error : I18n.get("gui.origamimod.fold.progress"),
-                width / 2, height / 2 - 20, error != null ? 0xFFFF9999 : 0xFFFFFFFF);
+        int x = width / 2, y = height / 2, step = stage;
+        String label = I18n.get(PREFIX + "stage" + step);
+        graphics.centeredText(font, I18n.get(PREFIX + "solution", index) + "   " + (step+1) + "/7  " + label,
+                x, y - 38, 0xFFFFFFFF);
+        if (error == null) {
+            graphics.fill(x-98,y-12,x+98,y-7,0xFF444444);
+            graphics.fill(x-98,y-12,x-98+28*step,y-7,0xFF38E3DD);
+            graphics.centeredText(font, I18n.get(PREFIX + "elapsed", (System.nanoTime()-started)/1_000_000_000L),
+                    x,y+8,0xFFCCCCCC);
+        } else {
+            graphics.centeredText(font,error,x,y-15,0xFFFF9999);
+            int lineY = y+1;
+            for (var line : font.split(Component.literal(detail), width-24)) {
+                if (lineY > y+26) {
+                    graphics.setTooltipForNextFrame(Component.literal(detail), mouseX, mouseY);
+                    break;
+                }
+                graphics.centeredText(font,line,x,lineY,0xFFCCCCCC);
+                lineY += 11;
+            }
+        }
     }
 }

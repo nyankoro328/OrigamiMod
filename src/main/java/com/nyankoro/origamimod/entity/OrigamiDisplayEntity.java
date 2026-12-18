@@ -345,7 +345,7 @@ public final class OrigamiDisplayEntity
         if (storedItem.isEmpty()) return WorkInfo.EMPTY;
         var work = storedItem.getOrDefault(OrigamiMod.ORIGAMI_DATA.get(), OrigamiItemData.DEFAULT).work();
         if (!work.title().isEmpty()) return work;
-        return new WorkInfo(storedItem.getHoverName().getString(), work.author(), work.link());
+        return new WorkInfo(storedItem.getHoverName().getString(), work.author(), work.links());
     }
 
     public float getDisplayScale() {

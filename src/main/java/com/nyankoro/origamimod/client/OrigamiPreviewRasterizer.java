@@ -48,20 +48,21 @@ public final class OrigamiPreviewRasterizer {
     ) {
     }
 
-    private record PreviewPoint(
+    record PreviewPoint(
             double x,
             double y
     ) {
     }
 
-    private record TransformContext(
+    record TransformContext(
             double centerX,
             double centerY,
             double scale,
             double cos,
             double sin,
             int width,
-            int height
+            int height,
+            double panX, double panY
     ) {
     }
 
@@ -266,12 +267,15 @@ public final class OrigamiPreviewRasterizer {
          * GUI = 500×350
          * 内部 = 1000×700
          */
-        int renderWidth =
-                width * SUPERSAMPLE;
+        var context = projection(result, width, height, zoom, angleDegrees, 0, 0);
+        if (context == null) return List.of();
+        return render(result, appearance, context);
+    }
 
-        int renderHeight =
-                height * SUPERSAMPLE;
-
+    static TransformContext projection(OrigamiFoldResult result, int width, int height,
+                                       double zoom, double angleDegrees, double panX, double panY) {
+        int renderWidth = width * SUPERSAMPLE;
+        int renderHeight = height * SUPERSAMPLE;
         double minX =
                 Double.POSITIVE_INFINITY;
 
@@ -324,7 +328,7 @@ public final class OrigamiPreviewRasterizer {
                 || !Double.isFinite(maxX)
                 || !Double.isFinite(maxY)) {
 
-            return List.of();
+            return null;
         }
 
         double modelWidth =
@@ -383,8 +387,7 @@ public final class OrigamiPreviewRasterizer {
                         angleDegrees
                 );
 
-        TransformContext context =
-                new TransformContext(
+        return new TransformContext(
                         centerX,
                         centerY,
                         fitScale
@@ -396,8 +399,18 @@ public final class OrigamiPreviewRasterizer {
                                 angleRadians
                         ),
                         renderWidth,
-                        renderHeight
+                        renderHeight, panX * SUPERSAMPLE, panY * SUPERSAMPLE
                 );
+    }
+
+    static PreviewPoint project(OrigamiVertex vertex, TransformContext context) {
+        var p = transform(vertex, context);
+        return new PreviewPoint(p.x / SUPERSAMPLE, p.y / SUPERSAMPLE);
+    }
+
+    static List<Span> render(OrigamiFoldResult result, OrigamiAppearance appearance, TransformContext context) {
+        int renderWidth = context.width, renderHeight = context.height;
+        int width = renderWidth / SUPERSAMPLE, height = renderHeight / SUPERSAMPLE;
 
         /*
          * 0 は透明扱い。
@@ -545,13 +558,13 @@ public final class OrigamiPreviewRasterizer {
          */
         double screenX =
                 context.width()
-                        / 2.0
+                        / 2.0 + context.panX()
                         + rotatedX
                         * context.scale();
 
         double screenY =
                 context.height()
-                        / 2.0
+                        / 2.0 + context.panY()
                         + rotatedY
                         * context.scale();
 

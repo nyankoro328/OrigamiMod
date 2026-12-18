@@ -6,8 +6,6 @@ import com.nyankoro.origamimod.network
 import com.nyankoro.origamimod.origami.WorkInfo;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -68,11 +66,8 @@ public final class OrigamiDisplayScaleScreen
         int buttonWidth =
                 80;
 
-        if (!work.link().isEmpty()) {
-            addRenderableWidget(Button.builder(Component.translatable("gui.origamimod.work.link"),
-                            ConfirmLinkScreen.confirmLink(this, work.link(), false))
-                    .pos(centerX - 84, centerY - 48).size(168, 20)
-                    .tooltip(Tooltip.create(Component.literal(work.link()))).build());
+        if (!work.links().isEmpty()) {
+            addRenderableWidget(WorkLinksScreen.button(this, work, centerX - 84, centerY - 48, 168));
         }
 
 
@@ -202,7 +197,7 @@ public final class OrigamiDisplayScaleScreen
 
     @Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float tick) {
         super.extractBackground(g, mx, my, tick);
-        int y = height / 2 - (work.link().isEmpty() ? 42 : 66);
+        int y = height / 2 - (work.links().isEmpty() ? 42 : 66);
         if (!work.author().isEmpty()) {
             line(g, Component.translatable("gui.origamimod.work.author", work.author()), y, mx, my, 0xFFDDDDDD);
             y -= 16;
